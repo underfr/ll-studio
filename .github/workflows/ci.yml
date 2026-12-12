@@ -1,0 +1,376 @@
+# Continuous integration of LL Studio.
+#
+# Every push is checked, on any branch, so that a feature branch is known to be
+# green before its pull request is opened. Pull requests to main and tests are
+# checked as well: that run tests the result of the merge. A weekly run on main
+# catches security advisories published while nobody pushes.
+#
+# The test suites live on the tests branch. Each test job first looks for its
+# suite and is skipped when it is absent, so the same workflow is green on main
+# and runs every suite on tests.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main, tests]
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+# A new push to the same branch cancels the run it makes obsolete.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PHP_VERSION: '8.4'
+  PHP_EXTENSIONS: intl, pdo_mysql, zip, gd, exif, apcu
+  NODE_VERSION: '24'
+  # Same major version as the front-end image (docker/node/Dockerfile).
+  PNPM_VERSION: '10'
+
+jobs:
+  detect:
+    name: Detect test suites
+    runs-on: ubuntu-latest
+    outputs:
+      phpunit: ${{ steps.suites.outputs.phpunit }}
+      vitest: ${{ steps.suites.outputs.vitest }}
+      cypress: ${{ steps.suites.outputs.cypress }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Look for the test suites of this branch
+        id: suites
+        run: |
+          yes_no() { if "$@"; then echo true; else echo false; fi; }
+          {
+            echo "phpunit=$(yes_no test -n "$(find backend/tests -name '*Test.php' -print -quit 2>/dev/null)")"
+            echo "vitest=$(yes_no test -f frontend/vitest.config.ts)"
+            echo "cypress=$(yes_no test -f e2e/cypress.config.ts)"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  backend:
+    name: Back-end (lint)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      # Throwaway values: the container only needs them to compile.
+      APP_SECRET: ci-only-not-a-secret
+      JWT_PASSPHRASE: ci-only-not-a-secret
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          tools: composer:v2
+          coverage: none
+
+      - name: Locate the Composer cache
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Validate composer.json and composer.lock
+        run: composer validate --strict --no-check-publish
+
+      # The repository only holds the template: Symfony needs the real file.
+      - name: Create .env from the template
+        run: cp .env.example .env
+
+      - name: Install the dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Lint the service container
+        run: php bin/console lint:container
+
+      - name: Lint the YAML configuration
+        run: php bin/console lint:yaml config --parse-tags
+
+      - name: Static analysis (PHPStan)
+        if: hashFiles('backend/phpstan.dist.neon') != ''
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G --error-format=github
+
+  frontend:
+    name: Front-end (build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install the dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build for production
+        run: pnpm build
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          tools: composer:v2
+          coverage: none
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # Policy: high and critical advisories fail the build, the others are
+      # listed in the log. Both audits read the lock files only.
+      - name: Audit the PHP dependencies
+        working-directory: backend
+        run: |
+          composer audit --locked --abandoned=report || true
+          composer audit --locked --abandoned=report --format=summary \
+            --ignore-severity=low --ignore-severity=medium
+
+      - name: Audit the JavaScript dependencies
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: pnpm audit --audit-level=high
+
+  phpunit:
+    name: PHPUnit
+    needs: detect
+    if: needs.detect.outputs.phpunit == 'true'
+    runs-on: ubuntu-latest
+    services:
+      database:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: llstudio_test
+          MYSQL_USER: llstudio
+          MYSQL_PASSWORD: llstudio
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -proot --silent"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      # The test environment appends "_test" to the database name.
+      DATABASE_URL: 'mysql://llstudio:llstudio@127.0.0.1:3306/llstudio?serverVersion=8.4.0-mysql&charset=utf8mb4'
+      APP_SECRET: ci-only-not-a-secret
+      JWT_PASSPHRASE: ci-only-not-a-secret
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          tools: composer:v2
+          coverage: none
+
+      - name: Locate the Composer cache
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Create .env from the template
+        run: cp .env.example .env
+
+      - name: Install the dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Generate the JWT key pair
+        run: php bin/console lexik:jwt:generate-keypair --no-interaction
+
+      - name: Run the unit and functional tests
+        run: vendor/bin/phpunit
+
+  vitest:
+    name: Vitest
+    needs: detect
+    if: needs.detect.outputs.vitest == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install the dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run the unit and component tests
+        run: pnpm test
+
+  cypress:
+    name: Cypress (end to end)
+    needs: detect
+    if: needs.detect.outputs.cypress == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE: docker compose -f docker/docker-compose.yml
+    steps:
+      - uses: actions/checkout@v5
+
+      # The end-to-end tests run against the development stack, as on a
+      # workstation: Cypress itself runs on the runner (docs/tests/03-execution.md).
+      - name: Start the development stack
+        run: $COMPOSE up --detach --build --wait
+
+      - name: Wait for the API
+        run: sh docker/scripts/wait-for-url.sh http://localhost:8000/api 600
+
+      - name: Create the database schema
+        run: $COMPOSE exec -T php bin/console doctrine:migrations:migrate --no-interaction
+
+      # The Nuxt development server compiles a page on its first visit.
+      - name: Wait for the front-end
+        run: sh docker/scripts/wait-for-url.sh http://localhost:3000/ 600
+
+      - uses: pnpm/action-setup@v4
+        with:
+          # e2e/pnpm-workspace.yaml approves the Cypress install script with
+          # the allowBuilds setting of pnpm 11.
+          version: 11
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: e2e/pnpm-lock.yaml
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/Cypress
+          key: cypress-${{ runner.os }}-${{ hashFiles('e2e/pnpm-lock.yaml') }}
+
+      - name: Install Cypress
+        working-directory: e2e
+        run: pnpm install --frozen-lockfile
+
+      # Loads the fixtures before the run (e2e/cypress.config.ts).
+      - name: Run the end-to-end tests
+        working-directory: e2e
+        run: pnpm test
+
+      - name: Keep the screenshots of the failed tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cypress-screenshots
+          path: e2e/cypress/screenshots
+          if-no-files-found: ignore
+
+      - name: Show the container logs
+        if: failure()
+        run: $COMPOSE logs --tail=200
+
+  production:
+    name: Production stack (build and smoke test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      COMPOSE: docker compose --env-file docker/.env.prod -f docker/compose.prod.yaml
+      DOMAIN: llstudio.localhost
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Validate the production Compose file with the example settings
+        run: docker compose --env-file docker/.env.prod.example -f docker/compose.prod.yaml config --quiet
+
+      # Random secrets, a local domain, and an unreachable ACME directory:
+      # Traefik falls back to its self-signed certificate and nothing is
+      # requested from Let's Encrypt.
+      - name: Write a throwaway docker/.env.prod
+        run: |
+          secret() { openssl rand -hex 24; }
+          cat > docker/.env.prod <<EOF
+          DOMAIN=$DOMAIN
+          ACME_EMAIL=ci@example.com
+          ACME_CA_SERVER=https://127.0.0.1:14000/dir
+          MYSQL_DATABASE=llstudio
+          MYSQL_USER=llstudio
+          MYSQL_PASSWORD=$(secret)
+          MYSQL_ROOT_PASSWORD=$(secret)
+          APP_SECRET=$(secret)
+          JWT_PASSPHRASE=$(secret)
+          CORS_ALLOW_ORIGIN='^https://llstudio\.localhost\$'
+          EOF
+          grep -E '^(DOMAIN|ACME_CA_SERVER|CORS_ALLOW_ORIGIN)=' docker/.env.prod
+
+      # The web server image is built from the PHP one: build that first so
+      # the second build reuses its layers.
+      - name: Build the production images
+        run: |
+          $COMPOSE build php
+          $COMPOSE build
+
+      - name: Start the production stack
+        run: $COMPOSE up --detach --wait --wait-timeout 300
+
+      - name: Create the database schema
+        run: $COMPOSE exec -T php bin/console doctrine:migrations:migrate --no-interaction
+
+      - name: Check the JWT key pair
+        run: $COMPOSE exec -T php test -s config/jwt/private.pem
+
+      - name: Smoke test over HTTPS
+        run: INSECURE=1 sh docker/scripts/smoke-test.sh "$DOMAIN"
+
+      - name: Show the container logs
+        if: failure()
+        run: $COMPOSE logs --tail=200
+
+      - name: Stop the stack
+        if: always()
+        run: $COMPOSE down --volumes
