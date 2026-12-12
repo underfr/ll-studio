@@ -1,0 +1,29 @@
+# Static analysis of the back end (issue #48).
+#
+# Run inside the php container: composer phpstan
+#
+# The Symfony extension reads the compiled dev container to know the real
+# service and parameter types. It is written by any console command run in the
+# dev environment (the entrypoint already runs cache:clear through Composer);
+# on a fresh checkout, run `php bin/console cache:warmup` first.
+#
+# Level 6 is the minimum set by #48. The 4 errors the existing code raises at
+# this level are frozen in phpstan-baseline.neon, so that new code is held to
+# the level while those fixes wait (see docs/back-end-audit.md). When one of
+# them is fixed, PHPStan reports the baseline entry as unmatched: regenerate it
+# with `vendor/bin/phpstan analyse --generate-baseline phpstan-baseline.neon`.
+
+includes:
+    - vendor/phpstan/phpstan-symfony/extension.neon
+    - vendor/phpstan/phpstan-symfony/rules.neon
+    - vendor/phpstan/phpstan-doctrine/extension.neon
+    - vendor/phpstan/phpstan-doctrine/rules.neon
+    - phpstan-baseline.neon
+
+parameters:
+    level: 6
+    paths:
+        - src/
+    tmpDir: var/cache/phpstan
+    symfony:
+        containerXmlPath: var/cache/dev/App_KernelDevDebugContainer.xml

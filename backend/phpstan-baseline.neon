@@ -1,0 +1,25 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Property App\\Entity\\Album\:\:\$category type mapping mismatch\: property can contain App\\Entity\\Category\|null but database expects App\\Entity\\Category\.$#'
+			identifier: doctrine.associationType
+			count: 1
+			path: src/Entity/Album.php
+
+		-
+			message: '#^Property App\\Entity\\Photo\:\:\$category type mapping mismatch\: property can contain App\\Entity\\Category\|null but database expects App\\Entity\\Category\.$#'
+			identifier: doctrine.associationType
+			count: 1
+			path: src/Entity/Photo.php
+
+		-
+			message: '#^Instanceof between App\\Entity\\Photo and App\\Entity\\Photo will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: src/State/PhotoUploadProcessor.php
+
+		-
+			message: '#^Instanceof between App\\Entity\\User and App\\Entity\\User will always evaluate to true\.$#'
+			identifier: instanceof.alwaysTrue
+			count: 1
+			path: src/State/UserPasswordHasherProcessor.php
