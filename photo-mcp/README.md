@@ -124,6 +124,7 @@ mcp-inspector --cli node dist/index.js --method tools/call --tool-name get_catal
 The server gives these steps to the client when it connects, and the `sort_photos` and `describe_photos` prompts start them.
 
 1. **Index.** `scan_folder` on a folder inside the roots. The scan runs in the background; `get_scan_status` follows it, `cancel_scan` stops it. A scan skips the files already measured and unchanged, so a stopped scan resumes where it was.
+   Hidden files and folders are skipped, such as the `._*` files macOS leaves next to photos copied to a Windows disk.
 2. **Look.** `get_catalog_summary` gives the counts by stage, flag, year and folder. `get_contact_sheet` shows up to 48 thumbnails in one image, numbered with the photo ids; `get_photo_preview` shows one photo larger, with its EXIF data. By default only the best shot of each burst is shown, and exact copies are left out.
 3. **Sort.** `set_photo_status` selects or rejects up to 500 photos at once.
 4. **Describe.** `list_site_taxonomy` reads the categories and albums of the site; `set_photo_metadata` records the title, alternative text, description, category and albums of a photo. The texts are in French, like the site; the server's instructions give the writing rules.
