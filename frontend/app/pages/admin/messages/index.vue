@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Contact message inbox (placeholder until issue #42). */
 definePageMeta({ layout: 'admin' })
 
 useHead({ title: 'Messages' })
@@ -6,7 +7,7 @@ useHead({ title: 'Messages' })
 
 <template>
     <section>
-        <AdminEnTetePage rubrique="Messages" titre="Boîte de réception" />
+        <AdminPageHeader section="Messages" title="Boîte de réception" />
 
         <div class="alert" role="note">
             <svg class="size-5 shrink-0 text-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">

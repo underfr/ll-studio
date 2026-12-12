@@ -1,19 +1,22 @@
 <script setup lang="ts">
 /**
- * Marque Instagram, tracée en filaire pour rester dans le registre graphique
- * du site : traits fins, pas d'aplat. Elle hérite de la couleur du texte
- * environnant via currentColor.
+ * Instagram mark, drawn as an outline to match the graphic style of the
+ * site: thin strokes, no fill. It inherits the color of the surrounding text
+ * through currentColor.
  *
- * L'icône est purement décorative : le libellé qui l'accompagne porte déjà
- * l'information, elle est donc masquée aux lecteurs d'écran.
+ * The icon is purely decorative: the label next to it already carries the
+ * information, so it is hidden from screen readers.
  */
-withDefaults(defineProps<{ taille?: number }>(), { taille: 18 })
+withDefaults(defineProps<{
+    /** Width and height, in pixels. */
+    size?: number
+}>(), { size: 18 })
 </script>
 
 <template>
     <svg
-        :width="taille"
-        :height="taille"
+        :width="size"
+        :height="size"
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"

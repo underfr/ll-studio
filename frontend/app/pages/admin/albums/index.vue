@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Album management (placeholder until issues #28 and #30). */
 definePageMeta({ layout: 'admin' })
 
 useHead({ title: 'Albums' })
@@ -6,7 +7,7 @@ useHead({ title: 'Albums' })
 
 <template>
     <section>
-        <AdminEnTetePage rubrique="Albums" titre="Séries" />
+        <AdminPageHeader section="Albums" title="Séries" />
 
         <div class="alert" role="note">
             <svg class="size-5 shrink-0 text-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">

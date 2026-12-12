@@ -1,251 +1,286 @@
-import type { Compte } from '~/types/api'
+import type { Account } from '~/types/api'
 
 /**
- * Session du back-office (issue #25).
+ * Back office session (issue #25).
  *
- * Le jeton d'accès (1 h) ne vit qu'en mémoire : il n'est écrit ni dans un
- * cookie lisible ni dans localStorage, où un script injecté pourrait le lire.
- * Il est donc perdu à chaque rechargement, et restauré par
- * /api/token/refresh à partir du cookie HttpOnly que l'API a posé à la
- * connexion et que JavaScript ne voit jamais (issue #62).
+ * The access token (1 h) only lives in memory: it is written neither to a
+ * readable cookie nor to localStorage, where an injected script could read
+ * it. It is therefore lost on every reload, and restored by
+ * /api/token/refresh from the HttpOnly cookie that the API set at login and
+ * that JavaScript never sees (issue #62).
  *
- * Le back-office étant rendu côté navigateur uniquement (routeRules de
- * nuxt.config.ts), ces fonctions ne s'exécutent jamais sur le serveur Nuxt :
- * aucun jeton ne peut se retrouver dans le HTML ou le payload d'une page.
+ * Since the back office is rendered in the browser only (routeRules in
+ * nuxt.config.ts), these functions never run on the Nuxt server: no token
+ * can end up in the HTML or in the payload of a page.
  */
 
-type OptionsRequete = NonNullable<Parameters<typeof $fetch>[1]>
+type RequestOptions = NonNullable<Parameters<typeof $fetch>[1]>
 
-interface EtatSession {
-    jeton: string | null
-    compte: Compte | null
+/** State shared by every useSession() caller, through useState('session'). */
+interface SessionState {
+    /** Access token, null until a login or a refresh succeeds. */
+    token: string | null
+    /** Logged-in account, loaded from /api/me. */
+    account: Account | null
     /**
-     * Vrai dès que l'API a été interrogée une fois. Sans session, la garde
-     * renvoie vers la page de connexion, qui repasse par la garde : sans cet
-     * indicateur, chaque visite déclencherait deux rafraîchissements voués à
-     * l'échec au lieu d'un.
+     * True once the API has been asked at least once. Without a session, the
+     * guard redirects to the login page, which goes through the guard again:
+     * without this flag, every visit would trigger two refreshes doomed to
+     * fail instead of one.
      */
-    verifiee: boolean
+    checked: boolean
 }
 
-/** Page de connexion, la seule du back-office ouverte sans session. */
-const PAGE_CONNEXION = '/admin/connexion'
+/** Login page, the only back office page open without a session. */
+const LOGIN_PAGE = '/admin/login'
 
 /**
- * Rafraîchissement en cours, partagé par tous les appelants.
+ * Refresh in progress, shared by every caller.
  *
- * Le jeton de rafraîchissement est à usage unique : si deux requêtes
- * expirées lançaient chacune leur rafraîchissement, la seconde présenterait
- * un jeton déjà consommé, serait refusée, et fermerait la session. Les
- * appelants simultanés attendent donc la même promesse.
+ * The refresh token is single use: if two expired requests each started
+ * their own refresh, the second would present a token already consumed,
+ * would be denied, and would close the session. Simultaneous callers
+ * therefore wait for the same promise.
  */
-let rafraichissementEnCours: Promise<boolean> | null = null
+let pendingRefresh: Promise<boolean> | null = null
 
 /**
- * Chemin où renvoyer après la connexion, à partir du paramètre de retour.
+ * Path to go back to after login, taken from the `redirect` query parameter.
  *
- * Seuls les chemins du back-office sont acceptés. Sans ce filtre, un lien
- * piégé du type « /admin/connexion?redirection=//site-tiers.example »
- * enverrait l'administrateur, à peine connecté, vers un autre site.
+ * Only back office paths are accepted. Without this filter, a crafted link
+ * such as "/admin/login?redirect=//third-party.example" would send the
+ * administrator, just logged in, to another site.
+ *
+ * @param value raw value of the query parameter
+ * @returns the value when it is a back office path other than the login
+ *          page, "/admin" otherwise
  */
-export function cheminDeRetour(valeur: unknown): string {
-    if (typeof valeur !== 'string') {
+export function returnPath(value: unknown): string {
+    if (typeof value !== 'string') {
         return '/admin'
     }
 
-    const estDuBackOffice = valeur === '/admin'
-        || valeur.startsWith('/admin/')
-        || valeur.startsWith('/admin?')
+    const isBackOffice = value === '/admin'
+        || value.startsWith('/admin/')
+        || value.startsWith('/admin?')
 
-    if (!estDuBackOffice || valeur.startsWith(PAGE_CONNEXION)) {
+    if (!isBackOffice || value.startsWith(LOGIN_PAGE)) {
         return '/admin'
     }
 
-    return valeur
+    return value
 }
 
-/** Statut HTTP d'une erreur levée par $fetch, s'il y en a un. */
-export function statutErreur(erreur: unknown): number | undefined {
-    return (erreur as { statusCode?: number } | null)?.statusCode
+/**
+ * HTTP status of an error thrown by $fetch, if there is one.
+ *
+ * @returns the status code, undefined for a network error
+ */
+export function errorStatus(error: unknown): number | undefined {
+    return (error as { statusCode?: number } | null)?.statusCode
 }
 
+/**
+ * Back office session: login, logout, restoration after a reload and
+ * authenticated requests with transparent token renewal.
+ *
+ * @returns the logged-in account, whether it is an administrator, and the
+ *          login, restore, logout and request functions
+ */
 export function useSession() {
-    const etat = useState<EtatSession>('session', () => ({ jeton: null, compte: null, verifiee: false }))
+    const state = useState<SessionState>('session', () => ({ token: null, account: null, checked: false }))
     const api = useNuxtApp().$api as typeof $fetch
 
-    // Capturé maintenant : après un await, useRoute et navigateTo n'ont plus
-    // accès au contexte de l'application.
+    // Captured now: after an await, useRoute and navigateTo no longer have
+    // access to the application context.
     const router = useRouter()
 
-    const compte = computed(() => etat.value.compte)
-    const estAdmin = computed(() => etat.value.compte?.roles?.includes('ROLE_ADMIN') ?? false)
+    const account = computed(() => state.value.account)
+    const isAdmin = computed(() => state.value.account?.roles?.includes('ROLE_ADMIN') ?? false)
 
     /**
-     * Oublie la session côté navigateur, sans prévenir l'API. L'état reste
-     * « vérifié » : on sait désormais qu'aucune session n'est ouverte.
+     * Forgets the session in the browser, without telling the API. The state
+     * stays "checked": we now know that no session is open.
      */
-    function oublier(): void {
-        etat.value = { jeton: null, compte: null, verifiee: true }
+    function forget(): void {
+        state.value = { token: null, account: null, checked: true }
     }
 
     /**
-     * Obtient un nouveau jeton d'accès à partir du cookie.
+     * Gets a new access token from the cookie.
      *
-     * @returns faux si le cookie est absent, expiré ou révoqué
+     * @returns false when the cookie is missing, expired or revoked
      */
-    function rafraichir(): Promise<boolean> {
-        rafraichissementEnCours ??= api<{ token: string }>('/api/token/refresh', {
+    function refresh(): Promise<boolean> {
+        pendingRefresh ??= api<{ token: string }>('/api/token/refresh', {
             method: 'POST',
-            // Indispensable pour que le navigateur joigne le cookie à une
-            // requête vers une autre origine que celle de la page.
+            // Required for the browser to attach the cookie to a request
+            // sent to another origin than the page's.
             credentials: 'include',
         })
             .then(({ token }) => {
-                etat.value.jeton = token
+                state.value.token = token
 
                 return true
             })
             .catch(() => {
-                oublier()
+                forget()
 
                 return false
             })
             .finally(() => {
-                rafraichissementEnCours = null
+                pendingRefresh = null
             })
 
-        return rafraichissementEnCours
+        return pendingRefresh
     }
 
     /**
-     * Requête authentifiée vers l'API.
+     * Authenticated request to the API.
      *
-     * Un 401 signifie le plus souvent que le jeton d'accès a expiré : la
-     * requête est rejouée une fois après rafraîchissement. Si le
-     * rafraîchissement échoue à son tour, la session est terminée et
-     * l'administrateur est renvoyé vers la connexion, avec de quoi revenir
-     * à la page où il était.
+     * A 401 most often means that the access token has expired: the request
+     * is replayed once after a refresh. If the refresh fails in turn, the
+     * session is over and the administrator is sent back to the login page,
+     * with what is needed to come back to the page they were on.
+     *
+     * @param path API path
+     * @param options $fetch options; the Authorization header is added
+     * @returns the response body
+     * @throws the $fetch error for any status other than 401, or an Error
+     *         when the session has expired (after redirecting to login)
      */
-    async function requete<T>(chemin: string, options: OptionsRequete = {}): Promise<T> {
-        const appeler = () => {
-            const entetes = new Headers(options.headers as HeadersInit | undefined)
-            entetes.set('Authorization', `Bearer ${etat.value.jeton}`)
+    async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+        const call = () => {
+            const headers = new Headers(options.headers as HeadersInit | undefined)
+            headers.set('Authorization', `Bearer ${state.value.token}`)
 
-            return api<T>(chemin, { ...options, headers: entetes })
+            return api<T>(path, { ...options, headers })
         }
 
-        if (!etat.value.jeton && !(await rafraichir())) {
-            return sessionExpiree()
+        if (!state.value.token && !(await refresh())) {
+            return expireSession()
         }
 
         try {
-            return await appeler()
+            return await call()
         }
-        catch (erreur) {
-            if (statutErreur(erreur) !== 401) {
-                throw erreur
+        catch (error) {
+            if (errorStatus(error) !== 401) {
+                throw error
             }
 
-            if (!(await rafraichir())) {
-                return sessionExpiree()
+            if (!(await refresh())) {
+                return expireSession()
             }
 
-            return await appeler()
+            return await call()
         }
     }
 
-    async function sessionExpiree(): Promise<never> {
-        oublier()
+    /**
+     * Ends an expired session: forgets it, then redirects to the login page
+     * with the reason and the current path to come back to.
+     *
+     * @throws always, so that the caller does not go on as if the request
+     *         had succeeded
+     */
+    async function expireSession(): Promise<never> {
+        forget()
 
         await router.push({
-            path: PAGE_CONNEXION,
+            path: LOGIN_PAGE,
             query: {
-                raison: 'expiree',
-                redirection: cheminDeRetour(router.currentRoute.value.fullPath),
+                reason: 'expired',
+                redirect: returnPath(router.currentRoute.value.fullPath),
             },
         })
 
-        // L'appelant ne doit pas poursuivre comme si la requête avait abouti.
         throw new Error('Session expirée.')
     }
 
-    async function chargerCompte(): Promise<void> {
-        etat.value.compte = await requete<Compte>('/api/me')
+    /** Loads the account of the token bearer from /api/me. */
+    async function loadAccount(): Promise<void> {
+        state.value.account = await request<Account>('/api/me')
     }
 
     /**
-     * Ouvre une session. Les erreurs de l'API (401, 429...) sont propagées
-     * telles quelles : c'est à l'écran de connexion de les formuler.
+     * Opens a session. API errors (401, 429...) are propagated as is: the
+     * login screen words them.
+     *
+     * @param email login identifier
+     * @param password clear-text password, sent once and never stored
+     * @throws the $fetch error when the API refuses the credentials
      */
-    async function connecter(email: string, motDePasse: string): Promise<void> {
+    async function login(email: string, password: string): Promise<void> {
         const { token } = await api<{ token: string }>('/api/login', {
             method: 'POST',
-            body: { email, password: motDePasse },
-            // Sans cette option, le navigateur ignorerait le cookie du jeton
-            // de rafraîchissement posé par la réponse.
+            body: { email, password },
+            // Without this option, the browser would ignore the refresh token
+            // cookie set by the response.
             credentials: 'include',
         })
 
-        etat.value.jeton = token
-        await chargerCompte()
+        state.value.token = token
+        await loadAccount()
     }
 
     /**
-     * Retrouve la session après un rechargement de page.
+     * Restores the session after a page reload.
      *
-     * @returns vrai si une session est ouverte, sans jamais lever d'erreur :
-     *          une API injoignable équivaut ici à une absence de session
+     * @returns true when a session is open, without ever throwing: an
+     *          unreachable API counts as no session here
      */
-    async function restaurer(): Promise<boolean> {
-        if (etat.value.compte) {
+    async function restore(): Promise<boolean> {
+        if (state.value.account) {
             return true
         }
 
-        if (etat.value.verifiee) {
+        if (state.value.checked) {
             return false
         }
 
-        etat.value.verifiee = true
+        state.value.checked = true
 
-        if (!(await rafraichir())) {
+        if (!(await refresh())) {
             return false
         }
 
         try {
-            await chargerCompte()
+            await loadAccount()
 
             return true
         }
         catch {
-            oublier()
+            forget()
 
             return false
         }
     }
 
     /**
-     * Ferme la session : l'API révoque le jeton de rafraîchissement et
-     * efface le cookie. La session est oubliée côté navigateur même si l'API
-     * ne répond pas, pour ne jamais laisser croire qu'elle reste ouverte.
+     * Closes the session: the API revokes the refresh token and clears the
+     * cookie. The session is forgotten in the browser even when the API does
+     * not answer, so that it never looks open when it is not.
      */
-    async function deconnecter(): Promise<void> {
+    async function logout(): Promise<void> {
         try {
             await api('/api/token/invalidate', { method: 'POST', credentials: 'include' })
         }
         catch {
-            // Rien à signaler : sans cookie valide, la session est déjà close.
+            // Nothing to report: without a valid cookie, the session is
+            // already closed.
         }
         finally {
-            oublier()
+            forget()
         }
     }
 
     return {
-        compte,
-        estAdmin,
-        connecter,
-        restaurer,
-        deconnecter,
-        requete,
+        account,
+        isAdmin,
+        login,
+        restore,
+        logout,
+        request,
     }
 }

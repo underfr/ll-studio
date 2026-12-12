@@ -1,139 +1,146 @@
 <script setup lang="ts">
 /**
- * Gabarit du back-office, construit sur le « drawer » de daisyUI (issue #67).
+ * Back office layout, built on the daisyUI "drawer" (issue #67).
  *
- * À partir de 1024 px, le panneau de navigation reste ouvert sur le côté.
- * En dessous, il s'ouvre par le bouton de la barre supérieure.
+ * From 1024 px, the navigation panel stays open on the side. Below, it opens
+ * from the top bar button.
  *
- * daisyUI fait le reste en CSS : panneau masqué (et donc hors du parcours
- * au clavier) tant qu'il est fermé, voile, défilement de la page bloqué
- * pendant l'ouverture. Ce qu'il ne fait pas est ajouté ici : un vrai bouton
- * à la place de son <label>, que le clavier n'atteint pas, le focus placé à
- * l'ouverture et gardé dans le panneau, Échap pour fermer et le focus rendu
- * au bouton, le reste de la page rendu inerte tant que le panneau couvre
- * l'écran.
+ * daisyUI does the rest in CSS: hidden panel (and therefore out of the
+ * keyboard order) while closed, overlay, page scroll locked while open. What
+ * it does not do is added here: a real button instead of its <label>, which
+ * the keyboard cannot reach, focus moved into the panel on open and kept
+ * there, Escape to close with the focus given back to the button, and the
+ * rest of the page made inert while the panel covers the screen.
  */
-const { liens, estActif } = useNavigationAdmin()
-const { compte, deconnecter } = useSession()
+const { links, isActive } = useAdminNavigation()
+const { account, logout } = useSession()
 const route = useRoute()
 
-const menuOuvert = ref(false)
-const deconnexionEnCours = ref(false)
-const boutonMenu = ref<HTMLButtonElement | null>(null)
-const boutonFermer = ref<HTMLButtonElement | null>(null)
-const panneau = ref<HTMLElement | null>(null)
+const menuOpen = ref(false)
+const loggingOut = ref(false)
+const menuButton = ref<HTMLButtonElement | null>(null)
+const closeButton = ref<HTMLButtonElement | null>(null)
+const panel = ref<HTMLElement | null>(null)
 
 useHead({
-    titleTemplate: titre => (titre ? `${titre} · Administration LL Studio` : 'Administration LL Studio'),
-    // Le robots.txt écarte déjà /admin, mais il n'est qu'une consigne :
-    // une page découverte par un lien externe pourrait quand même être
-    // indexée sans cette balise.
+    titleTemplate: title => (title ? `${title} · Administration LL Studio` : 'Administration LL Studio'),
+    // robots.txt already excludes /admin, but it is only a request: a page
+    // found through an external link could still be indexed without this
+    // tag.
     meta: [{ name: 'robots', content: 'noindex, nofollow' }],
 })
 
-async function fermerMenu(rendreLeFocus = true): Promise<void> {
-    if (!menuOuvert.value) {
+/**
+ * Closes the panel.
+ *
+ * @param giveFocusBack true to move the focus back to the menu button,
+ *                      false when a navigation is about to move it anyway
+ */
+async function closeMenu(giveFocusBack = true): Promise<void> {
+    if (!menuOpen.value) {
         return
     }
 
-    menuOuvert.value = false
+    menuOpen.value = false
 
-    if (rendreLeFocus) {
-        // Le bouton est dans le contenu, inerte jusqu'au prochain rendu.
+    if (giveFocusBack) {
+        // The button lives in the content, inert until the next render.
         await nextTick()
-        boutonMenu.value?.focus()
+        menuButton.value?.focus()
     }
 }
 
-watch(menuOuvert, async (ouvert) => {
-    if (ouvert) {
+watch(menuOpen, async (open) => {
+    if (open) {
         await nextTick()
-        focaliserQuandVisible(boutonFermer.value)
+        focusWhenVisible(closeButton.value)
     }
 })
 
-// Naviguer ferme le panneau, y compris par les boutons précédent et suivant
-// du navigateur. Un clic sur la rubrique déjà affichée ne change pas de
-// route : les liens du panneau le ferment donc aussi eux-mêmes.
-watch(() => route.fullPath, () => fermerMenu(false))
+// Navigating closes the panel, including with the browser back and forward
+// buttons. A click on the section already displayed does not change the
+// route: the panel links therefore close it themselves too.
+watch(() => route.fullPath, () => closeMenu(false))
 
-function surTouche(evenement: KeyboardEvent): void {
-    if (!menuOuvert.value) {
+/** Escape closes the open panel; Tab stays inside it. */
+function onKeydown(event: KeyboardEvent): void {
+    if (!menuOpen.value) {
         return
     }
 
-    if (evenement.key === 'Escape') {
-        evenement.preventDefault()
-        fermerMenu()
+    if (event.key === 'Escape') {
+        event.preventDefault()
+        closeMenu()
 
         return
     }
 
-    piegerTabulation(evenement, panneau.value)
+    trapFocus(event, panel.value)
 }
 
 /*
- * Si la fenêtre s'élargit panneau ouvert, il passe en colonne fixe : on le
- * referme, sans quoi le contenu resterait inerte derrière un panneau qui ne
- * le couvre plus.
+ * If the window gets wider while the panel is open, the panel becomes a
+ * fixed column: it is closed, otherwise the content would stay inert behind
+ * a panel that no longer covers it.
  */
-let largeEcran: MediaQueryList | null = null
-const surChangementDeLargeur = (requete: MediaQueryListEvent) => {
-    if (requete.matches) {
-        fermerMenu(false)
+let wideScreen: MediaQueryList | null = null
+const onWidthChange = (query: MediaQueryListEvent) => {
+    if (query.matches) {
+        closeMenu(false)
     }
 }
 
 onMounted(() => {
-    document.addEventListener('keydown', surTouche)
-    largeEcran = window.matchMedia('(min-width: 1024px)')
-    largeEcran.addEventListener('change', surChangementDeLargeur)
+    document.addEventListener('keydown', onKeydown)
+    wideScreen = window.matchMedia('(min-width: 1024px)')
+    wideScreen.addEventListener('change', onWidthChange)
 })
 
 onBeforeUnmount(() => {
-    document.removeEventListener('keydown', surTouche)
-    largeEcran?.removeEventListener('change', surChangementDeLargeur)
+    document.removeEventListener('keydown', onKeydown)
+    wideScreen?.removeEventListener('change', onWidthChange)
 })
 
-async function seDeconnecter(): Promise<void> {
-    deconnexionEnCours.value = true
-    await deconnecter()
-    await navigateTo('/admin/connexion')
+/** Closes the session, then goes back to the login page. */
+async function signOut(): Promise<void> {
+    loggingOut.value = true
+    await logout()
+    await navigateTo('/admin/login')
 }
 </script>
 
 <template>
     <div class="admin drawer min-h-screen lg:drawer-open">
         <!--
-            Case à cocher qui pilote le drawer de daisyUI. Elle est hors du
-            parcours au clavier et des technologies d'assistance : le bouton
-            de la barre supérieure en tient lieu.
+            Checkbox driving the daisyUI drawer. It is kept out of the keyboard
+            order and of assistive technologies: the top bar button stands in
+            for it.
         -->
         <input
-            id="menu-admin"
-            v-model="menuOuvert"
+            id="admin-menu-toggle"
+            v-model="menuOpen"
             type="checkbox"
             class="drawer-toggle"
             tabindex="-1"
             aria-hidden="true"
         >
 
-        <div class="drawer-content flex min-w-0 flex-col" :inert="menuOuvert || undefined">
-            <a class="lien-evitement" href="#contenu">Aller au contenu</a>
+        <div class="drawer-content flex min-w-0 flex-col" :inert="menuOpen || undefined">
+            <a class="skip-link" href="#main-content">Aller au contenu</a>
 
             <header class="navbar border-b border-base-300 bg-base-200 px-4 lg:hidden">
                 <div class="flex-1">
-                    <AppLogo cible="/admin" taille="mobile" libelle="LL Studio, tableau de bord de l'administration" />
+                    <AppLogo to="/admin" size="mobile" label="LL Studio, tableau de bord de l'administration" />
                 </div>
 
                 <button
-                    ref="boutonMenu"
+                    ref="menuButton"
                     type="button"
                     class="btn btn-square btn-ghost"
-                    aria-controls="panneau-admin"
-                    :aria-expanded="menuOuvert"
+                    aria-controls="admin-panel"
+                    :aria-expanded="menuOpen"
                     aria-label="Ouvrir le menu"
-                    @click="menuOuvert = true"
+                    @click="menuOpen = true"
                 >
                     <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16" />
@@ -141,34 +148,34 @@ async function seDeconnecter(): Promise<void> {
                 </button>
             </header>
 
-            <main id="contenu" class="contenu flex-1 px-4 py-8 focus:outline-none lg:px-10 lg:py-12" tabindex="-1">
+            <main id="main-content" class="content flex-1 px-4 py-8 focus:outline-none lg:px-10 lg:py-12" tabindex="-1">
                 <slot />
             </main>
         </div>
 
         <div class="drawer-side z-40">
-            <label for="menu-admin" class="drawer-overlay" aria-hidden="true" />
+            <label for="admin-menu-toggle" class="drawer-overlay" aria-hidden="true" />
 
             <aside
-                id="panneau-admin"
-                ref="panneau"
-                class="barre flex min-h-full w-72 flex-col gap-8 border-r border-base-300 bg-base-200 p-5"
+                id="admin-panel"
+                ref="panel"
+                class="sidebar flex min-h-full w-72 flex-col gap-8 border-r border-base-300 bg-base-200 p-5"
                 aria-label="Menu de l'administration"
             >
                 <div class="flex items-start justify-between gap-4">
                     <div class="flex flex-col gap-2">
-                        <AppLogo cible="/admin" libelle="LL Studio, tableau de bord de l'administration" @click="fermerMenu(false)" />
+                        <AppLogo to="/admin" label="LL Studio, tableau de bord de l'administration" @click="closeMenu(false)" />
                         <p class="font-mono text-xs uppercase tracking-[0.3em] text-base-content/70">
                             Administration
                         </p>
                     </div>
 
                     <button
-                        ref="boutonFermer"
+                        ref="closeButton"
                         type="button"
                         class="btn btn-square btn-ghost btn-sm lg:hidden"
                         aria-label="Fermer le menu"
-                        @click="fermerMenu()"
+                        @click="closeMenu()"
                     >
                         <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                             <path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" />
@@ -178,35 +185,35 @@ async function seDeconnecter(): Promise<void> {
 
                 <nav class="nav" aria-label="Navigation de l'administration">
                     <ul class="menu w-full gap-1 p-0">
-                        <li v-for="lien in liens" :key="lien.chemin">
+                        <li v-for="link in links" :key="link.path">
                             <NuxtLink
-                                :to="lien.chemin"
-                                class="nav__lien"
-                                :class="{ 'menu-active': estActif(lien.chemin) }"
-                                :aria-current="estActif(lien.chemin) ? 'page' : undefined"
-                                @click="fermerMenu(false)"
+                                :to="link.path"
+                                class="nav__link"
+                                :class="{ 'menu-active': isActive(link.path) }"
+                                :aria-current="isActive(link.path) ? 'page' : undefined"
+                                @click="closeMenu(false)"
                             >
-                                {{ lien.libelle }}
+                                {{ link.label }}
                             </NuxtLink>
                         </li>
                     </ul>
                 </nav>
 
-                <div class="barre__pied mt-auto flex flex-col items-start gap-2 border-t border-base-300 pt-5">
-                    <p v-if="compte" class="barre__compte text-sm font-medium">
-                        {{ compte.fullName }}
+                <div class="sidebar__footer mt-auto flex flex-col items-start gap-2 border-t border-base-300 pt-5">
+                    <p v-if="account" class="sidebar__account text-sm font-medium">
+                        {{ account.fullName }}
                     </p>
 
                     <button
                         type="button"
-                        class="barre__deconnexion btn btn-ghost btn-sm -ml-3"
-                        :disabled="deconnexionEnCours"
-                        @click="seDeconnecter"
+                        class="sidebar__logout btn btn-ghost btn-sm -ml-3"
+                        :disabled="loggingOut"
+                        @click="signOut"
                     >
                         Se déconnecter
                     </button>
 
-                    <NuxtLink to="/" class="barre__site link link-hover link-secondary text-sm">
+                    <NuxtLink to="/" class="sidebar__site link link-hover link-secondary text-sm">
                         Voir le site
                     </NuxtLink>
                 </div>
