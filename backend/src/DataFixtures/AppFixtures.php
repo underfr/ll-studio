@@ -19,19 +19,47 @@ use Symfony\Component\Filesystem\Filesystem;
 /**
  * Development data set.
  *
- * The photos, titles and descriptions come from the real portfolio: it is
+ * The titles and descriptions come from the real portfolio: it is
  * representative content (long texts, accents, typographic apostrophes)
  * rather than lorem ipsum, so the front end layout is tested in realistic
  * conditions. The content stays in French, like the site itself.
  *
- * The image files are versioned in backend/fixtures/photos/ and copied to
- * public/uploads/photos/ on load, that is the folder of the "photo_image"
+ * The images are not photos: the repository is public, so no photo of the
+ * portfolio is versioned. On load, a colour gradient per photo is drawn with
+ * GD into public/uploads/photos/, that is the folder of the "photo_image"
  * VichUploader mapping. The filePath column therefore only holds the file
  * name; the public URL is computed at serialization time.
  */
 final class AppFixtures extends Fixture
 {
-    private const SOURCE_DIR = 'fixtures/photos';
+    /**
+     * Size of the drawn images, the size of the portfolio photos they
+     * replace, so the front end keeps the same layout.
+     */
+    private const IMAGE_WIDTH = 1800;
+    private const IMAGE_HEIGHT = 1200;
+
+    /**
+     * Top and bottom colours (RGB) of the gradient drawn for each photo
+     * index, loosely matching the subject of its title: an orange car, a
+     * night sky, a green undergrowth, etc.
+     *
+     * @var array<int, array{array{int, int, int}, array{int, int, int}}>
+     */
+    private const array GRADIENTS = [
+        1 => [[38, 44, 58], [224, 110, 40]],
+        2 => [[52, 30, 92], [196, 40, 60]],
+        3 => [[30, 20, 18], [232, 120, 32]],
+        4 => [[70, 80, 96], [200, 200, 205]],
+        5 => [[120, 150, 190], [235, 235, 240]],
+        6 => [[20, 40, 70], [150, 170, 190]],
+        7 => [[40, 20, 80], [190, 90, 200]],
+        8 => [[5, 8, 24], [40, 60, 110]],
+        9 => [[40, 24, 16], [210, 80, 30]],
+        10 => [[150, 110, 70], [230, 200, 150]],
+        11 => [[90, 140, 200], [220, 230, 240]],
+        12 => [[16, 40, 24], [80, 130, 70]],
+    ];
 
     /**
      * Photos left hidden. Index 8 belongs to no album and is the only
@@ -44,8 +72,8 @@ final class AppFixtures extends Fixture
     private const TARGET_DIR = 'public/uploads/photos';
 
     /**
-     * @param Filesystem $filesystem    copies the reference images
-     * @param string     $projectDir    root of the Symfony project, base of the source and target folders
+     * @param Filesystem $filesystem    creates the folder of the images
+     * @param string     $projectDir    root of the Symfony project, base of the target folder
      * @param string     $adminPassword password of the demo administrator, read from FIXTURES_ADMIN_PASSWORD
      */
     public function __construct(
@@ -64,14 +92,14 @@ final class AppFixtures extends Fixture
     }
 
     /**
-     * Copies the image files, then loads the whole data set: demo
+     * Draws the image files, then loads the whole data set: demo
      * administrator, categories, photos, albums and contact messages.
      *
      * @param ObjectManager $manager entity manager of the fixtures run
      */
     public function load(ObjectManager $manager): void
     {
-        $this->copyPhotoFiles();
+        $this->drawPhotoFiles();
 
         $admin = UserFactory::new()->admin()->create([
             'email' => 'admin@ll-studio.test',
@@ -137,18 +165,42 @@ final class AppFixtures extends Fixture
     }
 
     /**
-     * Copies the reference images into the folder served by Nginx.
+     * Draws one JPEG image per photo into the folder served by Nginx: a
+     * vertical gradient between the two colours of GRADIENTS.
+     *
+     * @throws \RuntimeException when GD cannot create or write an image
      */
-    private function copyPhotoFiles(): void
+    private function drawPhotoFiles(): void
     {
-        $source = $this->projectDir.'/'.self::SOURCE_DIR;
         $target = $this->projectDir.'/'.self::TARGET_DIR;
 
         $this->filesystem->mkdir($target);
 
-        for ($i = 1; $i <= 12; ++$i) {
-            $name = \sprintf('img%02d.jpg', $i);
-            $this->filesystem->copy($source.'/'.$name, $target.'/'.$name, true);
+        foreach (self::GRADIENTS as $index => [$top, $bottom]) {
+            $path = \sprintf('%s/img%02d.jpg', $target, $index);
+            $image = imagecreatetruecolor(self::IMAGE_WIDTH, self::IMAGE_HEIGHT);
+            if (false === $image) {
+                throw new \RuntimeException(\sprintf('GD cannot create the image %s.', $path));
+            }
+
+            $lastRow = self::IMAGE_HEIGHT - 1;
+            for ($row = 0; $row <= $lastRow; ++$row) {
+                $channels = [];
+                foreach ([0, 1, 2] as $channel) {
+                    $channels[] = intdiv($top[$channel] * ($lastRow - $row) + $bottom[$channel] * $row, $lastRow);
+                }
+
+                $colour = imagecolorallocate($image, $channels[0], $channels[1], $channels[2]);
+                if (false === $colour) {
+                    throw new \RuntimeException(\sprintf('GD cannot allocate a colour for %s.', $path));
+                }
+
+                imageline($image, 0, $row, self::IMAGE_WIDTH - 1, $row, $colour);
+            }
+
+            if (!imagejpeg($image, $path, 85)) {
+                throw new \RuntimeException(\sprintf('GD cannot write the image %s.', $path));
+            }
         }
     }
 

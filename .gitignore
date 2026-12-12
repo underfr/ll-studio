@@ -22,5 +22,19 @@
 # macOS
 .DS_Store
 
-# Files uploaded from the back office and copied fixture images
+# Files uploaded from the back office and images drawn by the fixtures
 /backend/public/uploads/
+
+# Photos never go to GitHub: the originals, the photo MCP exports and the
+# files uploaded to the site stay on the local disks, and the fixtures draw
+# their images on load. Add an image on purpose with "git add -f".
+*.[jJ][pP][gG]
+*.[jJ][pP][eE][gG]
+*.[wW][eE][bB][pP]
+*.[aA][vV][iI][fF]
+*.[hH][eE][iI][cC]
+*.[tT][iI][fF]
+*.[tT][iI][fF][fF]
+*.[dD][nN][gG]
+*.[cC][rR]2
+*.[cC][rR]3
