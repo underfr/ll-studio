@@ -90,15 +90,20 @@
         "post-update-cmd": [
             "@auto-scripts"
         ],
+        "cs-check": "php-cs-fixer fix --dry-run --diff",
+        "cs-fix": "php-cs-fixer fix",
         "phpstan": "phpstan analyse --memory-limit=1G",
         "back-end-audit": [
             "@composer audit --abandoned=report",
+            "@cs-check",
             "@phpstan"
         ]
     },
     "scripts-descriptions": {
+        "cs-check": "Lists the files that break the coding standard, with their diff (see .php-cs-fixer.dist.php). Changes nothing.",
+        "cs-fix": "Fixes the coding standard in place.",
         "phpstan": "Static analysis of src/ with PHPStan (see phpstan.dist.neon).",
-        "back-end-audit": "Security advisories of the locked dependencies, then PHPStan. Abandoned packages are reported without failing: doctrine/common comes from API Platform."
+        "back-end-audit": "Security advisories of the locked dependencies, the coding standard, then PHPStan. Abandoned packages are reported without failing: doctrine/common comes from API Platform."
     },
     "conflict": {
         "symfony/symfony": "*"
@@ -111,6 +116,7 @@
     },
     "require-dev": {
         "doctrine/doctrine-fixtures-bundle": "^4.3",
+        "friendsofphp/php-cs-fixer": "^3.95",
         "phpstan/phpstan": "^2.4",
         "phpstan/phpstan-doctrine": "^2.1",
         "phpstan/phpstan-symfony": "^2.1",
