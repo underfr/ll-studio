@@ -29,6 +29,12 @@ use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthentication
 #[AsEventListener(event: Events::AUTHENTICATION_FAILURE)]
 final readonly class LoginFailureListener
 {
+    /**
+     * Turns the 401 that Lexik sends for a throttled login into a 429 with a
+     * Retry-After header, so that the front end can say how long to wait.
+     *
+     * @param AuthenticationFailureEvent $event failure event dispatched by the json_login firewall
+     */
     public function __invoke(AuthenticationFailureEvent $event): void
     {
         $exception = $event->getException();

@@ -22,9 +22,22 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
  */
 final class ContentVoter extends Voter
 {
+    /**
+     * Attribute checked by PATCH on photos and albums.
+     */
     public const string EDIT = 'CONTENT_EDIT';
+
+    /**
+     * Attribute checked by DELETE on photos and albums.
+     */
     public const string DELETE = 'CONTENT_DELETE';
 
+    /**
+     * Votes only on the two content attributes, and only for photos and albums.
+     *
+     * @param string $attribute attribute passed to is_granted()
+     * @param mixed  $subject   object the attribute applies to
+     */
     #[\Override]
     protected function supports(string $attribute, mixed $subject): bool
     {
@@ -32,6 +45,15 @@ final class ContentVoter extends Voter
             && ($subject instanceof Photo || $subject instanceof Album);
     }
 
+    /**
+     * Grants the right to the administrator, or to the owner of the content.
+     * An anonymous caller is always refused.
+     *
+     * @param self::EDIT|self::DELETE $attribute right being checked
+     * @param Photo|Album             $subject   content being edited or deleted
+     * @param TokenInterface          $token     security token of the caller
+     * @param Vote|null               $vote      vote object that could carry a reason, unused here
+     */
     #[\Override]
     protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool
     {

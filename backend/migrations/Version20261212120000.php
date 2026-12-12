@@ -19,16 +19,29 @@ use Doctrine\Migrations\AbstractMigration;
  */
 final class Version20261212120000 extends AbstractMigration
 {
+    /**
+     * Summary shown by doctrine:migrations:status and list.
+     */
     public function getDescription(): string
     {
         return 'Renames the message_contact table to contact_message, keeping its data.';
     }
 
+    /**
+     * Renames the table in place, rows included.
+     *
+     * @param Schema $schema schema before the migration, unused: the SQL is written out
+     */
     public function up(Schema $schema): void
     {
         $this->addSql('RENAME TABLE message_contact TO contact_message');
     }
 
+    /**
+     * Gives the table back its former name, rows included.
+     *
+     * @param Schema $schema schema before the rollback, unused
+     */
     public function down(Schema $schema): void
     {
         $this->addSql('RENAME TABLE contact_message TO message_contact');

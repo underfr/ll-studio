@@ -22,6 +22,9 @@ use Symfony\Bundle\SecurityBundle\Security;
  */
 final readonly class ContentVisibility
 {
+    /**
+     * @param Security $security gives access to the logged-in account and its roles
+     */
     public function __construct(private Security $security)
     {
     }

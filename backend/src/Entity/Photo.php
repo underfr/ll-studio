@@ -246,22 +246,34 @@ class Photo
     #[Groups(['photo:item:read'])]
     private Collection $albums;
 
+    /**
+     * Stamps the creation date and starts outside any album.
+     */
     public function __construct()
     {
         $this->createdAt = new \DateTimeImmutable();
         $this->albums = new ArrayCollection();
     }
 
+    /**
+     * @return int|null database identifier, null until the photo is persisted
+     */
     public function getId(): ?int
     {
         return $this->id;
     }
 
+    /**
+     * Title shown under the tile and in the lightbox.
+     */
     public function getTitle(): string
     {
         return $this->title;
     }
 
+    /**
+     * @param string $title title shown to visitors, 120 characters at most
+     */
     public function setTitle(string $title): static
     {
         $this->title = $title;
@@ -269,11 +281,17 @@ class Photo
         return $this;
     }
 
+    /**
+     * @return string|null longer caption shown in the lightbox, null when there is none
+     */
     public function getDescription(): ?string
     {
         return $this->description;
     }
 
+    /**
+     * @param string|null $description caption shown in the lightbox, null to remove it
+     */
     public function setDescription(?string $description): static
     {
         $this->description = $description;
@@ -281,11 +299,17 @@ class Photo
         return $this;
     }
 
+    /**
+     * Alternative text read by screen readers.
+     */
     public function getAlt(): string
     {
         return $this->alt;
     }
 
+    /**
+     * @param string $alt description of the image content, mandatory (issue #33)
+     */
     public function setAlt(string $alt): static
     {
         $this->alt = $alt;
@@ -293,11 +317,19 @@ class Photo
         return $this;
     }
 
+    /**
+     * Name of the stored file, relative to the photo_image upload directory.
+     */
     public function getFilePath(): string
     {
         return $this->filePath;
     }
 
+    /**
+     * Called by VichUploader once the file is written; not exposed to the API.
+     *
+     * @param string $filePath generated file name, unique
+     */
     public function setFilePath(string $filePath): static
     {
         $this->filePath = $filePath;
@@ -305,6 +337,9 @@ class Photo
         return $this;
     }
 
+    /**
+     * @return File|null file being uploaded in this request, null once persisted or when loaded from the database
+     */
     public function getImageFile(): ?File
     {
         return $this->imageFile;
@@ -326,11 +361,19 @@ class Photo
         return $this;
     }
 
+    /**
+     * @return string|null public URL of the image, null until PhotoContentUrlNormalizer resolves it
+     */
     public function getContentUrl(): ?string
     {
         return $this->contentUrl;
     }
 
+    /**
+     * Set by PhotoContentUrlNormalizer during serialization; never persisted.
+     *
+     * @param string|null $contentUrl URL resolved from the VichUploader mapping
+     */
     public function setContentUrl(?string $contentUrl): static
     {
         $this->contentUrl = $contentUrl;
@@ -338,11 +381,17 @@ class Photo
         return $this;
     }
 
+    /**
+     * Whether visitors can see the photo. A hidden photo stays readable by the back office only.
+     */
     public function isVisible(): bool
     {
         return $this->visible;
     }
 
+    /**
+     * @param bool $visible false hides the photo from the public site without deleting it
+     */
     public function setVisible(bool $visible): static
     {
         $this->visible = $visible;
@@ -350,11 +399,17 @@ class Photo
         return $this;
     }
 
+    /**
+     * Upload date, which drives the default sort (newest first).
+     */
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
     }
 
+    /**
+     * Overrides the upload date. Used by the fixtures to spread photos over time.
+     */
     public function setCreatedAt(\DateTimeImmutable $createdAt): static
     {
         $this->createdAt = $createdAt;
@@ -362,22 +417,34 @@ class Photo
         return $this;
     }
 
+    /**
+     * @return \DateTimeImmutable|null date of the last update, null if the photo was never modified
+     */
     public function getUpdatedAt(): ?\DateTimeImmutable
     {
         return $this->updatedAt;
     }
 
+    /**
+     * Records the update date. Doctrine calls it before every update of the row.
+     */
     #[ORM\PreUpdate]
     public function touch(): void
     {
         $this->updatedAt = new \DateTimeImmutable();
     }
 
+    /**
+     * @return Category|null category of the photo, null only on a photo not yet validated
+     */
     public function getCategory(): ?Category
     {
         return $this->category;
     }
 
+    /**
+     * @param Category|null $category category used by the gallery filters; required by validation
+     */
     public function setCategory(?Category $category): static
     {
         $this->category = $category;
@@ -385,11 +452,17 @@ class Photo
         return $this;
     }
 
+    /**
+     * @return User|null account that uploaded the photo, null once that account is deleted
+     */
     public function getOwner(): ?User
     {
         return $this->owner;
     }
 
+    /**
+     * @param User|null $owner account credited as the author; the voter lets it edit the photo
+     */
     public function setOwner(?User $owner): static
     {
         $this->owner = $owner;
@@ -405,6 +478,9 @@ class Photo
         return $this->albums;
     }
 
+    /**
+     * Adds the photo to an album, updating the owning side (Album::$photos) so that Doctrine saves the link.
+     */
     public function addAlbum(Album $album): static
     {
         if (!$this->albums->contains($album)) {
@@ -415,6 +491,9 @@ class Photo
         return $this;
     }
 
+    /**
+     * Takes the photo out of an album, on both sides of the relation.
+     */
     public function removeAlbum(Album $album): static
     {
         if ($this->albums->removeElement($album)) {
@@ -424,6 +503,9 @@ class Photo
         return $this;
     }
 
+    /**
+     * Label used by Symfony forms and debug output.
+     */
     public function __toString(): string
     {
         return $this->title;

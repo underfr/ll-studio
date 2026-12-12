@@ -21,11 +21,23 @@ use Symfony\Component\Security\Core\Exception\AccessDeniedException;
  */
 final readonly class CurrentUserProvider implements ProviderInterface
 {
+    /**
+     * @param Security $security gives access to the account authenticated by the JWT
+     */
     public function __construct(
         private Security $security,
     ) {
     }
 
+    /**
+     * Returns the account behind the access token, for GET /api/me.
+     *
+     * @param Operation            $operation    operation being served
+     * @param array<string, mixed> $uriVariables variables of the URI, none for this route
+     * @param array<string, mixed> $context      context of the operation
+     *
+     * @throws AccessDeniedException when the request carries no valid token, turned into a 401 by the firewall
+     */
     public function provide(Operation $operation, array $uriVariables = [], array $context = []): User
     {
         $user = $this->security->getUser();

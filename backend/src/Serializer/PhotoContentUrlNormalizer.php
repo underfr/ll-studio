@@ -24,6 +24,10 @@ use Vich\UploaderBundle\Storage\StorageInterface;
 #[AsDecorator('api_platform.jsonld.normalizer.item')]
 final readonly class PhotoContentUrlNormalizer implements NormalizerInterface, SerializerAwareInterface
 {
+    /**
+     * @param NormalizerInterface $decorated normalizer of API Platform, which does the actual work
+     * @param StorageInterface    $storage   VichUploader storage, which knows the public path of each mapping
+     */
     public function __construct(
         #[AutowireDecorated]
         private NormalizerInterface $decorated,
@@ -31,6 +35,13 @@ final readonly class PhotoContentUrlNormalizer implements NormalizerInterface, S
     ) {
     }
 
+    /**
+     * Fills contentUrl on a photo, then hands over to the decorated normalizer.
+     *
+     * @param mixed                $data    object or value being serialized
+     * @param string|null          $format  output format, such as jsonld
+     * @param array<string, mixed> $context serializer context
+     */
     public function normalize(mixed $data, ?string $format = null, array $context = []): ArrayObject|array|string|int|float|bool|null
     {
         if ($data instanceof Photo) {
@@ -40,6 +51,13 @@ final readonly class PhotoContentUrlNormalizer implements NormalizerInterface, S
         return $this->decorated->normalize($data, $format, $context);
     }
 
+    /**
+     * Supports whatever the decorated normalizer supports.
+     *
+     * @param mixed                $data    object or value being serialized
+     * @param string|null          $format  output format
+     * @param array<string, mixed> $context serializer context
+     */
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
         return $this->decorated->supportsNormalization($data, $format, $context);

@@ -40,8 +40,20 @@ final class VisibleContentFilter extends SQLFilter
     /** Identifier of the logged-in account, absent for an anonymous visitor. */
     public const string OWNER_PARAM = 'owner_id';
 
+    /**
+     * Entities that carry a visible flag and an owner.
+     */
     private const array RESTRICTED = [Photo::class, Album::class];
 
+    /**
+     * Adds the visibility condition to every SQL query on a photo or an album,
+     * joins and lazy-loaded collections included.
+     *
+     * @param ClassMetadata $targetEntity     metadata of the entity being queried
+     * @param string        $targetTableAlias SQL alias of its table in the query
+     *
+     * @return string SQL condition to add, or an empty string for unrestricted entities
+     */
     public function addFilterConstraint(ClassMetadata $targetEntity, string $targetTableAlias): string
     {
         if (!\in_array($targetEntity->getName(), self::RESTRICTED, true)) {

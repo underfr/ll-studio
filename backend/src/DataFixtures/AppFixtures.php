@@ -32,6 +32,7 @@ use Symfony\Component\Filesystem\Filesystem;
 final class AppFixtures extends Fixture
 {
     private const SOURCE_DIR = 'fixtures/photos';
+
     /**
      * Photos left hidden. Index 8 belongs to no album and is the only
      * Astronomie photo: it covers direct access by identifier and the
@@ -42,6 +43,11 @@ final class AppFixtures extends Fixture
     private const array HIDDEN_PHOTOS = [8, 9];
     private const TARGET_DIR = 'public/uploads/photos';
 
+    /**
+     * @param Filesystem $filesystem    copies the reference images
+     * @param string     $projectDir    root of the Symfony project, base of the source and target folders
+     * @param string     $adminPassword password of the demo administrator, read from FIXTURES_ADMIN_PASSWORD
+     */
     public function __construct(
         private readonly Filesystem $filesystem,
         #[Autowire('%kernel.project_dir%')]
@@ -57,6 +63,12 @@ final class AppFixtures extends Fixture
     ) {
     }
 
+    /**
+     * Copies the image files, then loads the whole data set: demo
+     * administrator, categories, photos, albums and contact messages.
+     *
+     * @param ObjectManager $manager entity manager of the fixtures run
+     */
     public function load(ObjectManager $manager): void
     {
         $this->copyPhotoFiles();

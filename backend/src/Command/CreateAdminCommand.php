@@ -63,6 +63,11 @@ final readonly class CreateAdminCommand
         'plainPassword' => 'Mot de passe',
     ];
 
+    /**
+     * @param EntityManagerInterface      $entityManager  persists the new account
+     * @param UserPasswordHasherInterface $passwordHasher hashes the password like the login firewall expects
+     * @param ValidatorInterface          $validator      applies the User constraints the API applies
+     */
     public function __construct(
         private EntityManagerInterface $entityManager,
         private UserPasswordHasherInterface $passwordHasher,
@@ -70,6 +75,19 @@ final readonly class CreateAdminCommand
     ) {
     }
 
+    /**
+     * Asks for the missing values, validates them like the API would, then
+     * saves the account with the administrator role.
+     *
+     * Arguments left out on the command line are asked for interactively.
+     *
+     * @param SymfonyStyle $io        console input and output
+     * @param string       $email     login address, unique
+     * @param string       $firstName first name shown in the back office
+     * @param string       $lastName  last name shown in the back office
+     *
+     * @return int Command::SUCCESS, or Command::FAILURE when the data is invalid or the address is taken
+     */
     public function __invoke(
         SymfonyStyle $io,
         #[Argument('Adresse e-mail, qui sert d\'identifiant de connexion'), Ask('Adresse e-mail')]

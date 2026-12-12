@@ -27,12 +27,22 @@ use Symfony\Component\HttpKernel\KernelEvents;
 #[AsEventListener(event: KernelEvents::REQUEST, priority: 7)]
 final readonly class VisibleContentFilterListener
 {
+    /**
+     * @param EntityManagerInterface $entityManager owner of the SQL filter collection
+     * @param ContentVisibility      $visibility    tells who is asking and whether they see everything
+     */
     public function __construct(
         private EntityManagerInterface $entityManager,
         private ContentVisibility $visibility,
     ) {
     }
 
+    /**
+     * Enables the visibility SQL filter at the start of each main request,
+     * once the firewall knows who the caller is.
+     *
+     * @param RequestEvent $event kernel request event
+     */
     public function __invoke(RequestEvent $event): void
     {
         if (!$event->isMainRequest()) {

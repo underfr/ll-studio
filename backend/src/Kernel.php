@@ -5,6 +5,10 @@ namespace App;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\HttpKernel\Kernel as BaseKernel;
 
+/**
+ * Application kernel. Bundles, configuration and routes are loaded by
+ * MicroKernelTrait from config/, following the Symfony conventions.
+ */
 class Kernel extends BaseKernel
 {
     use MicroKernelTrait;

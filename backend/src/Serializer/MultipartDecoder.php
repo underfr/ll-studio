@@ -17,8 +17,14 @@ use Symfony\Component\Serializer\Encoder\DecoderInterface;
  */
 final readonly class MultipartDecoder implements DecoderInterface
 {
+    /**
+     * Format name that the POST operation of Photo maps to multipart/form-data.
+     */
     public const string FORMAT = 'multipart';
 
+    /**
+     * @param RequestStack $requestStack gives access to the parsed fields and files of the current request
+     */
     public function __construct(private RequestStack $requestStack)
     {
     }
@@ -47,6 +53,11 @@ final readonly class MultipartDecoder implements DecoderInterface
         ) + $request->files->all();
     }
 
+    /**
+     * @param string $format format negotiated by API Platform
+     *
+     * @return bool true for multipart requests only
+     */
     public function supportsDecoding(string $format): bool
     {
         return self::FORMAT === $format;

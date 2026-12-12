@@ -119,21 +119,33 @@ class ContactMessage
     #[Groups(['contact_message:read'])]
     private \DateTimeImmutable $createdAt;
 
+    /**
+     * Stamps the reception date; a new message always starts unread.
+     */
     public function __construct()
     {
         $this->createdAt = new \DateTimeImmutable();
     }
 
+    /**
+     * @return int|null database identifier, null until the message is persisted
+     */
     public function getId(): ?int
     {
         return $this->id;
     }
 
+    /**
+     * Name the sender typed in the contact form.
+     */
     public function getName(): string
     {
         return $this->name;
     }
 
+    /**
+     * @param string $name sender name, 100 characters at most
+     */
     public function setName(string $name): static
     {
         $this->name = $name;
@@ -141,11 +153,17 @@ class ContactMessage
         return $this;
     }
 
+    /**
+     * Address the photographer replies to.
+     */
     public function getEmail(): string
     {
         return $this->email;
     }
 
+    /**
+     * @param string $email reply address, checked by the Email constraint
+     */
     public function setEmail(string $email): static
     {
         $this->email = $email;
@@ -153,11 +171,17 @@ class ContactMessage
         return $this;
     }
 
+    /**
+     * Subject shown in the back-office inbox list.
+     */
     public function getSubject(): string
     {
         return $this->subject;
     }
 
+    /**
+     * @param string $subject short subject, 150 characters at most
+     */
     public function setSubject(string $subject): static
     {
         $this->subject = $subject;
@@ -165,11 +189,17 @@ class ContactMessage
         return $this;
     }
 
+    /**
+     * Body of the message, kept as plain text.
+     */
     public function getMessage(): string
     {
         return $this->message;
     }
 
+    /**
+     * @param string $message body between 10 and 5000 characters
+     */
     public function setMessage(string $message): static
     {
         $this->message = $message;
@@ -177,11 +207,17 @@ class ContactMessage
         return $this;
     }
 
+    /**
+     * Whether the message has already been opened in the back office.
+     */
     public function isRead(): bool
     {
         return $this->read;
     }
 
+    /**
+     * @param bool $read true once opened; the only field PATCH can change
+     */
     public function setRead(bool $read): static
     {
         $this->read = $read;
@@ -189,11 +225,17 @@ class ContactMessage
         return $this;
     }
 
+    /**
+     * Reception date, which sorts the inbox from newest to oldest.
+     */
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
     }
 
+    /**
+     * Overrides the reception date. Used by the fixtures to spread messages over time.
+     */
     public function setCreatedAt(\DateTimeImmutable $createdAt): static
     {
         $this->createdAt = $createdAt;

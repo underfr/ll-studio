@@ -34,6 +34,11 @@ enum Role: string
         return array_map(static fn (self $role): string => $role->value, self::cases());
     }
 
+    /**
+     * Label of the role for display, in French like the rest of the interface.
+     *
+     * @return string label such as "Administrateur"
+     */
     public function label(): string
     {
         return match ($this) {

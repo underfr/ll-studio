@@ -162,22 +162,34 @@ class Album
     #[Groups(['album:item:read', 'album:write'])]
     private Collection $photos;
 
+    /**
+     * Stamps the creation date and starts with an empty composition.
+     */
     public function __construct()
     {
         $this->createdAt = new \DateTimeImmutable();
         $this->photos = new ArrayCollection();
     }
 
+    /**
+     * @return int|null database identifier, null until the album is persisted
+     */
     public function getId(): ?int
     {
         return $this->id;
     }
 
+    /**
+     * Title displayed on the album card and as the page heading.
+     */
     public function getTitle(): string
     {
         return $this->title;
     }
 
+    /**
+     * @param string $title title displayed to visitors, 120 characters at most
+     */
     public function setTitle(string $title): static
     {
         $this->title = $title;
@@ -185,11 +197,17 @@ class Album
         return $this;
     }
 
+    /**
+     * Slug of the public URL, /albums/{slug}.
+     */
     public function getSlug(): string
     {
         return $this->slug;
     }
 
+    /**
+     * @param string $slug lowercase words separated by hyphens, unique among albums
+     */
     public function setSlug(string $slug): static
     {
         $this->slug = $slug;
@@ -197,11 +215,17 @@ class Album
         return $this;
     }
 
+    /**
+     * @return string|null introduction shown under the title, null when the album has none
+     */
     public function getDescription(): ?string
     {
         return $this->description;
     }
 
+    /**
+     * @param string|null $description introduction shown under the title, null to remove it
+     */
     public function setDescription(?string $description): static
     {
         $this->description = $description;
@@ -209,11 +233,17 @@ class Album
         return $this;
     }
 
+    /**
+     * Whether visitors can see the album. A hidden album stays readable by the back office only.
+     */
     public function isVisible(): bool
     {
         return $this->visible;
     }
 
+    /**
+     * @param bool $visible false hides the album from the public site without deleting it
+     */
     public function setVisible(bool $visible): static
     {
         $this->visible = $visible;
@@ -221,11 +251,17 @@ class Album
         return $this;
     }
 
+    /**
+     * Creation date, which drives the default sort (newest first).
+     */
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
     }
 
+    /**
+     * Overrides the creation date. Used by the fixtures to spread albums over time.
+     */
     public function setCreatedAt(\DateTimeImmutable $createdAt): static
     {
         $this->createdAt = $createdAt;
@@ -233,22 +269,34 @@ class Album
         return $this;
     }
 
+    /**
+     * @return \DateTimeImmutable|null date of the last update, null if the album was never modified
+     */
     public function getUpdatedAt(): ?\DateTimeImmutable
     {
         return $this->updatedAt;
     }
 
+    /**
+     * Records the update date. Doctrine calls it before every update of the row.
+     */
     #[ORM\PreUpdate]
     public function touch(): void
     {
         $this->updatedAt = new \DateTimeImmutable();
     }
 
+    /**
+     * @return Category|null category of the album, null only on an album not yet validated
+     */
     public function getCategory(): ?Category
     {
         return $this->category;
     }
 
+    /**
+     * @param Category|null $category category used to filter the albums page; required by validation
+     */
     public function setCategory(?Category $category): static
     {
         $this->category = $category;
@@ -256,11 +304,17 @@ class Album
         return $this;
     }
 
+    /**
+     * @return User|null account that created the album, null once that account is deleted
+     */
     public function getOwner(): ?User
     {
         return $this->owner;
     }
 
+    /**
+     * @param User|null $owner account credited as the author; the voter lets it edit the album
+     */
     public function setOwner(?User $owner): static
     {
         $this->owner = $owner;
@@ -268,11 +322,17 @@ class Album
         return $this;
     }
 
+    /**
+     * @return Photo|null chosen cover, null to fall back on the first photo of the album
+     */
     public function getCoverPhoto(): ?Photo
     {
         return $this->coverPhoto;
     }
 
+    /**
+     * @param Photo|null $coverPhoto photo shown as the banner, null to use the first photo
+     */
     public function setCoverPhoto(?Photo $coverPhoto): static
     {
         $this->coverPhoto = $coverPhoto;
@@ -303,6 +363,9 @@ class Album
         return $this->photos;
     }
 
+    /**
+     * Adds a photo at the end of the album. Adding it twice has no effect.
+     */
     public function addPhoto(Photo $photo): static
     {
         if (!$this->photos->contains($photo)) {
@@ -312,6 +375,9 @@ class Album
         return $this;
     }
 
+    /**
+     * Takes a photo out of the album. The photo itself is not deleted.
+     */
     public function removePhoto(Photo $photo): static
     {
         $this->photos->removeElement($photo);
@@ -319,6 +385,9 @@ class Album
         return $this;
     }
 
+    /**
+     * Label used by Symfony forms and debug output.
+     */
     public function __toString(): string
     {
         return $this->title;

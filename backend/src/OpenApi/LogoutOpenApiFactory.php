@@ -23,12 +23,22 @@ use Symfony\Component\DependencyInjection\Attribute\AutowireDecorated;
 #[AsDecorator(decorates: 'api_platform.openapi.factory')]
 final readonly class LogoutOpenApiFactory implements OpenApiFactoryInterface
 {
+    /**
+     * @param OpenApiFactoryInterface $decorated factory of API Platform, which builds the specification first
+     */
     public function __construct(
         #[AutowireDecorated]
         private OpenApiFactoryInterface $decorated,
     ) {
     }
 
+    /**
+     * Adds the logout route to the specification built by API Platform.
+     *
+     * @param array<string, mixed> $context context given by API Platform, passed on unchanged
+     *
+     * @return OpenApi the specification, with /api/token/invalidate documented
+     */
     public function __invoke(array $context = []): OpenApi
     {
         $openApi = ($this->decorated)($context);

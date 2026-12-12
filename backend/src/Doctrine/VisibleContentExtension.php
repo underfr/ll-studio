@@ -38,12 +38,23 @@ use Doctrine\ORM\QueryBuilder;
  */
 final readonly class VisibleContentExtension implements QueryCollectionExtensionInterface, QueryItemExtensionInterface
 {
+    /**
+     * Resources whose visibility depends on the caller.
+     */
     private const array RESTRICTED = [Photo::class, Album::class];
 
+    /**
+     * @param ContentVisibility $visibility tells who is asking and whether they see everything
+     */
     public function __construct(private ContentVisibility $visibility)
     {
     }
 
+    /**
+     * Restricts collection operations (GET /api/photos, GET /api/albums).
+     *
+     * @param array<string, mixed> $context serializer context of the operation
+     */
     public function applyToCollection(
         QueryBuilder $queryBuilder,
         QueryNameGeneratorInterface $queryNameGenerator,
@@ -54,6 +65,13 @@ final readonly class VisibleContentExtension implements QueryCollectionExtension
         $this->restrict($queryBuilder, $resourceClass);
     }
 
+    /**
+     * Restricts item operations, so that a hidden photo answers 404 rather
+     * than 403 and does not reveal that it exists.
+     *
+     * @param array<string, mixed> $identifiers identifiers taken from the URI
+     * @param array<string, mixed> $context     serializer context of the operation
+     */
     public function applyToItem(
         QueryBuilder $queryBuilder,
         QueryNameGeneratorInterface $queryNameGenerator,
@@ -65,6 +83,10 @@ final readonly class VisibleContentExtension implements QueryCollectionExtension
         $this->restrict($queryBuilder, $resourceClass);
     }
 
+    /**
+     * Keeps visible rows, plus the caller's own rows when they are logged in.
+     * Administrators get no condition at all.
+     */
     private function restrict(QueryBuilder $queryBuilder, string $resourceClass): void
     {
         if (!\in_array($resourceClass, self::RESTRICTED, true)) {

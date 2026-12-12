@@ -160,6 +160,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\OneToMany(targetEntity: Album::class, mappedBy: 'owner')]
     private Collection $albums;
 
+    /**
+     * Stamps the creation date; a new account owns no content yet.
+     */
     public function __construct()
     {
         $this->createdAt = new \DateTimeImmutable();
@@ -167,16 +170,25 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->albums = new ArrayCollection();
     }
 
+    /**
+     * @return int|null database identifier, null until the account is persisted
+     */
     public function getId(): ?int
     {
         return $this->id;
     }
 
+    /**
+     * Login address, also the identifier returned by getUserIdentifier().
+     */
     public function getEmail(): string
     {
         return $this->email;
     }
 
+    /**
+     * @param string $email login address, unique among accounts
+     */
     public function setEmail(string $email): static
     {
         $this->email = $email;
@@ -214,11 +226,17 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this;
     }
 
+    /**
+     * Hash checked by the password hasher at login.
+     */
     public function getPassword(): string
     {
         return $this->password;
     }
 
+    /**
+     * @param string $password password hash, never a clear-text password
+     */
     public function setPassword(string $password): static
     {
         $this->password = $password;
@@ -226,11 +244,17 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this;
     }
 
+    /**
+     * @return string|null clear-text password received in this request, null once hashed
+     */
     public function getPlainPassword(): ?string
     {
         return $this->plainPassword;
     }
 
+    /**
+     * @param string|null $plainPassword clear-text password to hash before the next flush
+     */
     public function setPlainPassword(?string $plainPassword): static
     {
         $this->plainPassword = $plainPassword;
@@ -246,11 +270,17 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->plainPassword = null;
     }
 
+    /**
+     * First name, used in the greeting of the back-office dashboard.
+     */
     public function getFirstName(): string
     {
         return $this->firstName;
     }
 
+    /**
+     * @param string $firstName first name, 50 characters at most
+     */
     public function setFirstName(string $firstName): static
     {
         $this->firstName = $firstName;
@@ -258,11 +288,17 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this;
     }
 
+    /**
+     * Last name, shown next to the first name in the back office.
+     */
     public function getLastName(): string
     {
         return $this->lastName;
     }
 
+    /**
+     * @param string $lastName last name, 50 characters at most
+     */
     public function setLastName(string $lastName): static
     {
         $this->lastName = $lastName;
@@ -270,17 +306,26 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this;
     }
 
+    /**
+     * Shortcut for the checks that only care about the administrator role.
+     */
     public function isAdmin(): bool
     {
         return \in_array(Role::ADMIN->value, $this->getRoles(), true);
     }
 
+    /**
+     * First and last name joined, exposed to the API for display.
+     */
     #[Groups(['user:read'])]
     public function getFullName(): string
     {
         return trim($this->firstName.' '.$this->lastName);
     }
 
+    /**
+     * Creation date of the account.
+     */
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
@@ -294,6 +339,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this->photos;
     }
 
+    /**
+     * Credits a photo to the account and keeps the owning side in sync.
+     */
     public function addPhoto(Photo $photo): static
     {
         if (!$this->photos->contains($photo)) {
@@ -304,6 +352,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this;
     }
 
+    /**
+     * Removes a photo from the account. The photo is kept, without an owner.
+     */
     public function removePhoto(Photo $photo): static
     {
         if ($this->photos->removeElement($photo) && $photo->getOwner() === $this) {
@@ -321,6 +372,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this->albums;
     }
 
+    /**
+     * Credits an album to the account and keeps the owning side in sync.
+     */
     public function addAlbum(Album $album): static
     {
         if (!$this->albums->contains($album)) {
@@ -331,6 +385,9 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this;
     }
 
+    /**
+     * Removes an album from the account. The album is kept, without an owner.
+     */
     public function removeAlbum(Album $album): static
     {
         if ($this->albums->removeElement($album) && $album->getOwner() === $this) {

@@ -98,22 +98,34 @@ class Category
     #[ORM\OneToMany(targetEntity: Album::class, mappedBy: 'category')]
     private Collection $albums;
 
+    /**
+     * Starts with no photo and no album.
+     */
     public function __construct()
     {
         $this->photos = new ArrayCollection();
         $this->albums = new ArrayCollection();
     }
 
+    /**
+     * @return int|null database identifier, null until the category is persisted
+     */
     public function getId(): ?int
     {
         return $this->id;
     }
 
+    /**
+     * Name displayed in the filters and in the home page marquee.
+     */
     public function getName(): string
     {
         return $this->name;
     }
 
+    /**
+     * @param string $name displayed name, unique, 50 characters at most
+     */
     public function setName(string $name): static
     {
         $this->name = $name;
@@ -121,11 +133,17 @@ class Category
         return $this;
     }
 
+    /**
+     * Slug used as the filter value in public URLs (?category=nature).
+     */
     public function getSlug(): string
     {
         return $this->slug;
     }
 
+    /**
+     * @param string $slug lowercase words separated by hyphens, unique among categories
+     */
     public function setSlug(string $slug): static
     {
         $this->slug = $slug;
@@ -154,6 +172,9 @@ class Category
         return $this->photos;
     }
 
+    /**
+     * Attaches a photo to the category and keeps the owning side in sync.
+     */
     public function addPhoto(Photo $photo): static
     {
         if (!$this->photos->contains($photo)) {
@@ -164,6 +185,9 @@ class Category
         return $this;
     }
 
+    /**
+     * Detaches a photo from the in-memory collection. The photo keeps its own category field.
+     */
     public function removePhoto(Photo $photo): static
     {
         $this->photos->removeElement($photo);
@@ -179,6 +203,9 @@ class Category
         return $this->albums;
     }
 
+    /**
+     * Attaches an album to the category and keeps the owning side in sync.
+     */
     public function addAlbum(Album $album): static
     {
         if (!$this->albums->contains($album)) {
@@ -189,6 +216,9 @@ class Category
         return $this;
     }
 
+    /**
+     * Detaches an album from the in-memory collection. The album keeps its own category field.
+     */
     public function removeAlbum(Album $album): static
     {
         $this->albums->removeElement($album);
@@ -196,6 +226,9 @@ class Category
         return $this;
     }
 
+    /**
+     * Label used by Symfony forms and debug output.
+     */
     public function __toString(): string
     {
         return $this->name;

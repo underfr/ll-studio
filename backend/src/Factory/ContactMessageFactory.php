@@ -8,16 +8,27 @@ use App\Entity\ContactMessage;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
+ * Builds contact messages for the fixtures and the tests. Messages
+ * start unread and are spread over the last three months.
+ *
  * @extends PersistentObjectFactory<ContactMessage>
  */
 final class ContactMessageFactory extends PersistentObjectFactory
 {
+    /**
+     * @return class-string entity class built by this factory
+     */
     #[\Override]
     public static function class(): string
     {
         return ContactMessage::class;
     }
 
+    /**
+     * Default values, overridden by the attributes given to create() or with().
+     *
+     * @return array<string, mixed>
+     */
     #[\Override]
     protected function defaults(): array|callable
     {
