@@ -8,7 +8,7 @@ use App\Entity\Category;
 use App\Entity\Photo;
 use App\Factory\AlbumFactory;
 use App\Factory\CategoryFactory;
-use App\Factory\MessageContactFactory;
+use App\Factory\ContactMessageFactory;
 use App\Factory\PhotoFactory;
 use App\Factory\UserFactory;
 use Doctrine\Bundle\FixturesBundle\Fixture;
@@ -111,7 +111,7 @@ final class AppFixtures extends Fixture
         ]);
 
         foreach ($this->messageData() as $data) {
-            MessageContactFactory::new()->create([
+            ContactMessageFactory::new()->create([
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'subject' => $data['subject'],

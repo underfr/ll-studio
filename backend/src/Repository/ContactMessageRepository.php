@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace App\Repository;
 
-use App\Entity\MessageContact;
+use App\Entity\ContactMessage;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
- * @extends ServiceEntityRepository<MessageContact>
+ * @extends ServiceEntityRepository<ContactMessage>
  */
-class MessageContactRepository extends ServiceEntityRepository
+class ContactMessageRepository extends ServiceEntityRepository
 {
     public function __construct(ManagerRegistry $registry)
     {
-        parent::__construct($registry, MessageContact::class);
+        parent::__construct($registry, ContactMessage::class);
     }
 }

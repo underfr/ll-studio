@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace App\Factory;
 
-use App\Entity\MessageContact;
+use App\Entity\ContactMessage;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends PersistentObjectFactory<MessageContact>
+ * @extends PersistentObjectFactory<ContactMessage>
  */
-final class MessageContactFactory extends PersistentObjectFactory
+final class ContactMessageFactory extends PersistentObjectFactory
 {
     #[\Override]
     public static function class(): string
     {
-        return MessageContact::class;
+        return ContactMessage::class;
     }
 
     #[\Override]
@@ -34,7 +34,7 @@ final class MessageContactFactory extends PersistentObjectFactory
     }
 
     /**
-     * Message déjà consulté depuis le back-office.
+     * Message already opened from the back office.
      */
     public function alreadyRead(): static
     {
