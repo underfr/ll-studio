@@ -1,23 +1,25 @@
 # Back-end audit, December 2026
 
 Audit of the back end (Symfony 8.1 and API Platform 4.3), done for issue #48 on
-12 December 2026, on the branch `fix/security-updates-and-back-end-audit`. It
-covers the dependency advisories (with the front-end lockfile, which ships in the
-same release), static analysis, the test suites and their coverage, and a few
-manual security checks on the local API.
+12 December 2026, on the branch `fix/security-updates-and-back-end-audit`, then
+completed by `fix/48-pnpm-audit-tar` (pnpm overrides). It covers the dependency
+advisories (with the front-end lockfile, which ships in the same release), static
+analysis, the test suites and their coverage, and a few manual security checks on
+the local API.
 
 How to run it again, in the `php` container: `composer back-end-audit`
-(advisories, then PHPStan). In the `frontend` container: `pnpm audit`.
+(advisories, then PHPStan). In the `frontend` container: `pnpm audit`. The CI job
+"Dependency audit" runs both and fails on a high or critical advisory.
 
 ## 1. Dependency advisories
 
 Rule for this update: patch releases only. Symfony stays on 8.1 and Nuxt on 4.5,
 so that nothing changes in behaviour a few days before the oral.
 
-| Audit | Before (`main`) | After |
-| --- | --- | --- |
-| `composer audit` | **58** advisories in 21 packages (14 high, 33 medium, 11 low) | **0** |
-| `pnpm audit` (advisory and package pairs) | **140** (6 critical, 64 high) | **38** (0 critical, 21 high) |
+| Audit | Before (`main`) | After the update | After the overrides |
+| --- | --- | --- | --- |
+| `composer audit` | **58** advisories in 21 packages (14 high, 33 medium, 11 low) | **0** | **0** |
+| `pnpm audit` (advisory and package pairs) | **140** (6 critical, 64 high) | **38** (0 critical, 21 high) | **11** (0 high: 8 moderate, 3 low) |
 
 | Package | Before | After |
 | --- | --- | --- |
@@ -30,13 +32,27 @@ so that nothing changes in behaviour a few days before the oral.
 | Vue | 3.5.40 | 3.5.47 |
 | Vite | 8.1.5 | 8.3.8 (pinned, see F2) |
 | vue-router | 5.2.0 | 5.2.0 (kept, see F5) |
+| tar (override) | 7.5.24 | 8.1.7 |
+| minimatch under readdir-glob (override) | 10.2.6 | 11.0.12 |
+| css-what (override) | 7.0.0 | 8.1.0 |
 
-What is left after the update:
+**Overrides.** Three build tools stayed on a vulnerable release because their
+parent asks for the previous major version, so `frontend/pnpm-workspace.yaml`
+forces the patched one:
+
+- `tar` (21 high, 1 moderate): nuxt > nitropack > @vercel/nft > @mapbox/node-pre-gyp.
+- `minimatch` (2 moderate): nitropack > archiver > readdir-glob.
+- `css-what` (3 moderate): cssnano > postcss-svgo > svgo, css-select.
+
+Checks: the frozen install and `nuxt build` pass; the client stylesheet is the
+same byte for byte (svgo optimises 9 SVG images in it), and the JavaScript chunks
+differ only by name, as between any two builds; readdir-glob lists the same files
+as `find`; the production image builds, its server answers 200, and none of the
+three packages is in it (the Nitro output carries 15 traced packages, none of them).
+
+What is left:
 
 - **Nuxt:** 11 pairs (8 advisories, none high), all fixed only in Nuxt 4.6. See F1.
-- **tar, minimatch, css-what** (21 high, 3 moderate): build tools under `nitropack`
-  (file tracing, archiving) and `cssnano`. They run at build time and are not in
-  the server that is deployed. Accepted.
 - **doctrine/common** is abandoned: it comes with API Platform. Reported, accepted.
 
 ## 2. Static analysis (PHPStan)
@@ -51,7 +67,7 @@ errors the current code raises at that level are frozen in
 | 0 to 3 | 2 | `Album::$category` and `Photo::$category` are nullable in PHP, the column is not (a `NotNull` constraint guards it) |
 | 4 to 6 | 4 | `instanceof` always true in `PhotoUploadProcessor` and `UserPasswordHasherProcessor` |
 | 7 to 8 | 6 | `User::getUserIdentifier()` may return an empty string; the `MultipartDecoder` callback expects a string but can receive an array (F3) |
-| 9 to 10 | 8 | `CreerAdminCommand` passes `mixed` console input to the password hasher |
+| 9 to 10 | 8 | `CreateAdminCommand` passes `mixed` console input to the password hasher |
 
 ## 3. Tests and coverage
 
@@ -88,7 +104,7 @@ Manual checks on the local API:
 
 | # | Severity | Finding | Follow-up |
 | --- | --- | --- | --- |
-| F1 | Medium | Advisories fixed only in Nuxt 4.6. The ones that touch this site: the message and data of an unhandled server-rendering error reach the browser, and the `/admin` route rules (client-only rendering, `X-Robots-Tag`) are skipped for a case variant such as `/ADMIN` (no data exposed: the server never holds a token). | Issue to create: upgrade to Nuxt 4.6 after the oral, with the full test pass |
+| F1 | Medium | Advisories fixed only in Nuxt 4.6. The ones that touch this site: the message and data of an unhandled server-rendering error reach the browser, and the `/admin` route rules (client-only rendering, `X-Robots-Tag`) are skipped for a case variant such as `/ADMIN` (no data exposed: the server never holds a token). | Issue to create: upgrade to Nuxt 4.6 after the oral, with the full test pass, then drop the pins and overrides it makes useless |
 | F2 | Medium | The in-range update broke the production build: Vite 8.4 brings Rolldown 1.4, while Nuxt 4.5.2 needs Rolldown 1.2. | Fixed: Vite `~8.3.8` and Rolldown `~1.2.19` pinned as dev dependencies; remove the pins with F1 |
 | F3 | Low | `MultipartDecoder` answers 500 (`TypeError`) when a form field is sent as an array (`title[]=...`). Only an admin can reach it, and production shows no detail, but it should be a 400. | Issue to create: reject non-text fields with a 400, add a functional test |
 | F4 | Low | 4 PHPStan errors frozen in the baseline at level 6, 8 at level 9 (section 2). | Issue to create: fix them, empty the baseline, then aim for level 8. If a file in the baseline is renamed, regenerate the baseline |
