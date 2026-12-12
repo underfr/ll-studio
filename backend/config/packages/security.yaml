@@ -3,14 +3,14 @@ security:
     password_hashers:
         Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
 
-    # ROLE_ADMIN couvre ROLE_USER : une règle exigeant ROLE_USER est
-    # satisfaite par un administrateur, sans avoir à lister les deux.
+    # ROLE_ADMIN includes ROLE_USER: a rule requiring ROLE_USER is satisfied
+    # by an administrator, without listing both.
     role_hierarchy:
         ROLE_ADMIN: [ROLE_USER]
 
     providers:
-        # Les comptes du back-office sont chargés depuis la table `user`,
-        # identifiés par leur adresse e-mail.
+        # Back office accounts are loaded from the `user` table, identified by
+        # their email address.
         app_user_provider:
             entity:
                 class: App\Entity\User
@@ -21,7 +21,7 @@ security:
             pattern: ^/(_profiler|_wdt|assets|build)/
             security: false
 
-        # Échange e-mail + mot de passe contre un couple de jetons.
+        # Exchanges an email and a password for a pair of tokens.
         login:
             pattern: ^/api/login$
             stateless: true
@@ -33,21 +33,21 @@ security:
                 success_handler: lexik_jwt_authentication.handler.authentication_success
                 failure_handler: lexik_jwt_authentication.handler.authentication_failure
 
-            # Sans cette limite, /api/login accepte un nombre illimité de
-            # tentatives sur un compte administrateur unique. Symfony compte
-            # séparément les essais par adresse IP et par identifiant visé,
-            # et répond 429 au-delà du seuil.
+            # Without this limit, /api/login accepts an unlimited number of
+            # attempts on a single administrator account. Symfony counts
+            # attempts per IP address and per targeted identifier separately,
+            # and answers 429 beyond the threshold.
             login_throttling:
                 max_attempts: 5
                 interval: '15 minutes'
 
-        # Échange un jeton de rafraîchissement encore valide contre un
-        # nouveau couple de jetons, sans redemander le mot de passe.
+        # Exchanges a still valid refresh token for a new pair of tokens,
+        # without asking for the password again.
         #
-        # La déconnexion est portée par ce pare-feu et non par « api » : le
-        # bundle n'attache son écouteur, qui supprime le jeton de la base et
-        # efface le cookie, qu'au pare-feu qui déclare refresh_jwt. Elle
-        # fonctionne sans jeton d'accès, déjà expiré dans le cas courant.
+        # Logout is handled by this firewall, not by "api": the bundle only
+        # attaches its listener, which deletes the token from the database
+        # and clears the cookie, to the firewall that declares refresh_jwt.
+        # It works without an access token, usually already expired.
         token_refresh:
             pattern: ^/api/token/(refresh|invalidate)$
             stateless: true
@@ -57,8 +57,8 @@ security:
             logout:
                 path: api_token_invalidate
 
-        # L'API est sans état : aucune session, le porteur du jeton est
-        # identifié à chaque requête par l'en-tête Authorization.
+        # The API is stateless: no session, the token bearer is identified on
+        # every request by the Authorization header.
         api:
             pattern: ^/api
             stateless: true
@@ -69,9 +69,9 @@ security:
             lazy: true
             provider: app_user_provider
 
-    # Aucune restriction globale sur ^/api : les opérations sont protégées
-    # une par une au niveau des ressources (issue #13), ce qui laisse la
-    # galerie publique lisible sans jeton.
+    # No global restriction on ^/api: operations are protected one by one on
+    # the resources (issue #13), which keeps the public gallery readable
+    # without a token.
     access_control:
         - { path: ^/api/login, roles: PUBLIC_ACCESS }
         - { path: ^/api/token/, roles: PUBLIC_ACCESS }

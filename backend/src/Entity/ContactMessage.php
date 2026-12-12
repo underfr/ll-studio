@@ -17,49 +17,52 @@ use ApiPlatform\Metadata\GetCollection;
 use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
-use App\Repository\MessageContactRepository;
+use App\Repository\ContactMessageRepository;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Message envoyé depuis le formulaire de contact public, consulté depuis
- * l'écran « Messages » du back-office.
+ * Message sent from the public contact form, read from the "Messages" screen
+ * of the back office.
+ *
+ * Exposed as the ContactMessage resource, at /api/contact_messages. The
+ * class, the table and the route share one name so that the data model, the
+ * API and the code read the same way.
  */
 #[ApiResource(
-    shortName: 'Message',
-    description: 'Messages reçus via le formulaire de contact public.',
+    description: 'Messages received through the public contact form.',
     operations: [
         new Post(
             security: "is_granted('PUBLIC_ACCESS')",
             openapi: new OpenApiOperation(
-                summary: 'Envoyer un message',
-                description: "Endpoint du formulaire de contact public : c'est la seule opération de cette ressource "
-                    ."ouverte aux visiteurs. Le message est enregistré comme non lu.",
+                summary: 'Send a message',
+                description: 'Endpoint of the public contact form: the only operation of this resource open to '
+                    .'visitors. The message is stored as unread.',
             ),
         ),
         new GetCollection(
             security: "is_granted('ROLE_ADMIN')",
             openapi: new OpenApiOperation(
-                summary: 'Lister les messages reçus',
-                description: "Boîte de réception du back-office, triée du plus récent au plus ancien. `?read=false` "
-                    ."renvoie les messages non lus, qui alimentent le badge du tableau de bord.",
+                summary: 'List received messages',
+                description: 'Back office inbox, sorted from newest to oldest. `?read=false` returns the unread '
+                    .'messages, which feed the dashboard badge.',
             ),
         ),
-        new Get(security: "is_granted('ROLE_ADMIN')", openapi: new OpenApiOperation(summary: 'Consulter un message')),
-        // Le back-office ne modifie qu'un seul champ : le marqueur « lu ».
+        new Get(security: "is_granted('ROLE_ADMIN')", openapi: new OpenApiOperation(summary: 'Get a message')),
+        // The back office only changes one field: the "read" flag.
         new Patch(
-            denormalizationContext: ['groups' => ['message:update']],
+            denormalizationContext: ['groups' => ['contact_message:update']],
             security: "is_granted('ROLE_ADMIN')",
             openapi: new OpenApiOperation(
-                summary: 'Marquer un message comme lu',
-                description: "Seul le champ `read` est modifiable : le contenu d'un message reçu ne peut pas être réécrit.",
+                summary: 'Mark a message as read',
+                description: 'Only the `read` field can be changed: the content of a received message cannot be rewritten.',
             ),
         ),
-        new Delete(security: "is_granted('ROLE_ADMIN')", openapi: new OpenApiOperation(summary: 'Supprimer un message')),
+        new Delete(security: "is_granted('ROLE_ADMIN')", openapi: new OpenApiOperation(summary: 'Delete a message')),
     ],
-    normalizationContext: ['groups' => ['message:read']],
-    denormalizationContext: ['groups' => ['message:write']],
+    normalizationContext: ['groups' => ['contact_message:read']],
+    denormalizationContext: ['groups' => ['contact_message:write']],
     order: ['createdAt' => 'DESC'],
     paginationItemsPerPage: 25,
 )]
@@ -67,70 +70,82 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ApiFilter(BooleanFilter::class, properties: ['read'])]
 #[ApiFilter(DateFilter::class, properties: ['createdAt'])]
 #[ApiFilter(OrderFilter::class, properties: ['createdAt'], arguments: ['orderParameterName' => 'order'])]
-#[ORM\Entity(repositoryClass: MessageContactRepository::class)]
-#[ORM\Table(name: 'message_contact')]
+#[ORM\Entity(repositoryClass: ContactMessageRepository::class)]
+#[ORM\Table(name: 'contact_message')]
 #[ORM\Index(name: 'idx_message_read_created', columns: ['is_read', 'created_at'])]
-class MessageContact
+class ContactMessage
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
-    #[Groups(['message:read'])]
+    #[Groups(['contact_message:read'])]
     private ?int $id = null;
 
     #[ORM\Column(length: 100)]
     #[Assert\NotBlank(message: 'Merci d’indiquer votre nom.')]
     #[Assert\Length(max: 100)]
-    #[Groups(['message:read', 'message:write'])]
+    #[Groups(['contact_message:read', 'contact_message:write'])]
     private string $name = '';
 
     #[ORM\Column(length: 180)]
     #[Assert\NotBlank(message: 'Merci d’indiquer votre adresse e-mail.')]
     #[Assert\Email(message: 'Cette adresse e-mail n’est pas valide.')]
     #[Assert\Length(max: 180)]
-    #[Groups(['message:read', 'message:write'])]
+    #[Groups(['contact_message:read', 'contact_message:write'])]
     private string $email = '';
 
     #[ORM\Column(length: 150)]
     #[Assert\NotBlank(message: 'Merci d’indiquer un sujet.')]
     #[Assert\Length(max: 150)]
-    #[Groups(['message:read', 'message:write'])]
+    #[Groups(['contact_message:read', 'contact_message:write'])]
     private string $subject = '';
 
     #[ORM\Column(type: 'text')]
     #[Assert\NotBlank(message: 'Le message ne peut pas être vide.')]
     #[Assert\Length(min: 10, max: 5000)]
-    #[ApiProperty(description: 'Corps du message, entre 10 et 5000 caractères.')]
-    #[Groups(['message:read', 'message:write'])]
+    #[ApiProperty(description: 'Body of the message, between 10 and 5000 characters.')]
+    #[Groups(['contact_message:read', 'contact_message:write'])]
     private string $message = '';
 
     /**
-     * Alimente le compteur « 2 non lus » du tableau de bord.
+     * Feeds the "2 non lus" (2 unread) counter of the dashboard.
      */
     #[ORM\Column(name: 'is_read')]
-    #[ApiProperty(description: "Passe à true quand le message a été ouvert dans le back-office. Seul champ modifiable par PATCH.", example: false)]
-    #[Groups(['message:read', 'message:update'])]
+    #[ApiProperty(description: 'Becomes true once the message has been opened in the back office. The only field PATCH can change.', example: false)]
+    #[Groups(['contact_message:read', 'contact_message:update'])]
     private bool $read = false;
 
     #[ORM\Column(type: 'datetime_immutable')]
-    #[Groups(['message:read'])]
+    #[Groups(['contact_message:read'])]
     private \DateTimeImmutable $createdAt;
 
+    /**
+     * Stamps the reception date; a new message always starts unread.
+     */
     public function __construct()
     {
         $this->createdAt = new \DateTimeImmutable();
     }
 
+    /**
+     * @return int|null database identifier, null until the message is persisted
+     */
     public function getId(): ?int
     {
         return $this->id;
     }
 
+    /**
+     * Name the sender typed in the contact form.
+     */
     public function getName(): string
     {
         return $this->name;
     }
 
+    /**
+     * @param string $name sender name, 100 characters at most
+     */
     public function setName(string $name): static
     {
         $this->name = $name;
@@ -138,11 +153,17 @@ class MessageContact
         return $this;
     }
 
+    /**
+     * Address the photographer replies to.
+     */
     public function getEmail(): string
     {
         return $this->email;
     }
 
+    /**
+     * @param string $email reply address, checked by the Email constraint
+     */
     public function setEmail(string $email): static
     {
         $this->email = $email;
@@ -150,11 +171,17 @@ class MessageContact
         return $this;
     }
 
+    /**
+     * Subject shown in the back-office inbox list.
+     */
     public function getSubject(): string
     {
         return $this->subject;
     }
 
+    /**
+     * @param string $subject short subject, 150 characters at most
+     */
     public function setSubject(string $subject): static
     {
         $this->subject = $subject;
@@ -162,11 +189,17 @@ class MessageContact
         return $this;
     }
 
+    /**
+     * Body of the message, kept as plain text.
+     */
     public function getMessage(): string
     {
         return $this->message;
     }
 
+    /**
+     * @param string $message body between 10 and 5000 characters
+     */
     public function setMessage(string $message): static
     {
         $this->message = $message;
@@ -174,11 +207,17 @@ class MessageContact
         return $this;
     }
 
+    /**
+     * Whether the message has already been opened in the back office.
+     */
     public function isRead(): bool
     {
         return $this->read;
     }
 
+    /**
+     * @param bool $read true once opened; the only field PATCH can change
+     */
     public function setRead(bool $read): static
     {
         $this->read = $read;
@@ -186,11 +225,17 @@ class MessageContact
         return $this;
     }
 
+    /**
+     * Reception date, which sorts the inbox from newest to oldest.
+     */
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
     }
 
+    /**
+     * Overrides the reception date. Used by the fixtures to spread messages over time.
+     */
     public function setCreatedAt(\DateTimeImmutable $createdAt): static
     {
         $this->createdAt = $createdAt;

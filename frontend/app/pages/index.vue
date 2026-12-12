@@ -2,31 +2,31 @@
 useHead({ title: 'Accueil' })
 
 /*
- * Les trois collections nécessaires à la page. Elles partent en parallèle
- * pendant le rendu serveur : le HTML livré au visiteur contient déjà les
- * photographies et les séries, sans attente côté navigateur.
+ * The three collections the page needs. They load in parallel during
+ * server rendering: the HTML sent to the visitor already holds the photos
+ * and the albums, with no wait in the browser.
  */
 const { data: photos } = await usePhotos(() => ({ itemsPerPage: 2 }))
 const { data: albums } = await useAlbums(() => ({ itemsPerPage: 4 }))
 const { data: categories } = await useCategories()
 
-/** La plus récente ouvre la page, la suivante illustre la présentation. */
-const photoHero = computed(() => photos.value?.member[0])
-const photoPortrait = computed(() => photos.value?.member[1])
+/** The latest photo opens the page, the next one illustrates the about block. */
+const heroPhoto = computed(() => photos.value?.member[0])
+const portraitPhoto = computed(() => photos.value?.member[1])
 
-const series = computed(() => albums.value?.member ?? [])
-const univers = computed(() => categories.value?.member ?? [])
+const featuredAlbums = computed(() => albums.value?.member ?? [])
+const categoryList = computed(() => categories.value?.member ?? [])
 </script>
 
 <template>
-    <AccueilHero :photo="photoHero" />
+    <HomeHero :photo="heroPhoto" />
 
-    <AccueilBandeau v-if="univers.length" :categories="univers" />
+    <HomeMarquee v-if="categoryList.length" :categories="categoryList" />
 
-    <section v-if="series.length" class="px-5.5 py-14 bureau:px-10 bureau:py-20">
-        <div class="mb-8 flex flex-wrap items-end justify-between gap-4 bureau:mb-10">
+    <section v-if="featuredAlbums.length" class="px-5.5 py-14 desktop:px-10 desktop:py-20">
+        <div class="mb-8 flex flex-wrap items-end justify-between gap-4 desktop:mb-10">
             <div>
-                <p class="surtitre mb-1.5">Travail sélectionné</p>
+                <p class="eyebrow mb-1.5">Travail sélectionné</p>
                 <h2 class="font-display text-[clamp(40px,4.5vw,64px)] tracking-[-1px]">Albums en vedette</h2>
             </div>
 
@@ -36,21 +36,21 @@ const univers = computed(() => categories.value?.member ?? [])
         </div>
 
         <!--
-            auto-fill et non auto-fit : les pistes vides sont conservées, donc
-            deux séries seules gardent la taille de carte prévue au lieu de
-            s'étirer sur la moitié de l'écran chacune.
+            auto-fill rather than auto-fit: empty tracks are kept, so two
+            albums alone keep the intended card size instead of each
+            stretching over half the screen.
         -->
-        <div class="grid gap-3.5 bureau:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] bureau:gap-5">
-            <AppCarteAlbum
-                v-for="(album, rang) in series"
+        <div class="grid gap-3.5 desktop:grid-cols-[repeat(auto-fill,minmax(260px,1fr))] desktop:gap-5">
+            <AppAlbumCard
+                v-for="(album, position) in featuredAlbums"
                 :key="album['@id']"
                 :album="album"
-                :prioritaire="rang === 0"
+                :priority="position === 0"
             />
         </div>
     </section>
 
-    <AccueilApropos :photo="photoPortrait" :nombre-univers="univers.length" />
+    <HomeAbout :photo="portraitPhoto" :category-count="categoryList.length" />
 
-    <AccueilAppel />
+    <HomeCallToAction />
 </template>

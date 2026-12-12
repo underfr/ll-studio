@@ -1,12 +1,15 @@
 <script setup lang="ts">
+/**
+ * Album page: cover, description and the album's photographs in masonry,
+ * with the lightbox. An unknown slug answers 404.
+ */
 const route = useRoute()
 const slug = computed(() => String(route.params.slug))
 
 /*
- * Deux requêtes indépendantes plutôt qu'une chaîne : les métadonnées de la
- * série d'un côté, ses photographies de l'autre via le filtre albums.slug
- * ouvert à l'issue #7. Elles partent en parallèle, et la pagination des
- * photos reste utilisable.
+ * Two independent requests rather than a chain: the album metadata on one
+ * side, its photographs on the other through the albums.slug filter opened
+ * in issue #7. They run in parallel, and photo pagination stays usable.
  */
 const { album } = await useAlbum(() => slug.value)
 const { data: photos } = await usePhotos(() => ({
@@ -14,12 +17,12 @@ const { data: photos } = await usePhotos(() => ({
     itemsPerPage: 48,
 }))
 
-// Un slug inconnu doit répondre 404, pas une page vide.
+// An unknown slug must answer 404, not an empty page.
 if (!album.value) {
     const detail = "Cette série n'existe pas."
 
-    // `detail` est la phrase montrée au visiteur par app/error.vue ;
-    // `statusMessage` reste la formulation technique, côté journaux et HTTP.
+    // `detail` is the sentence shown to the visitor by app/error.vue;
+    // `statusMessage` stays the technical wording, for logs and HTTP.
     throw createError({
         statusCode: 404,
         statusMessage: detail,
@@ -28,18 +31,18 @@ if (!album.value) {
     })
 }
 
-const liste = computed(() => photos.value?.member ?? [])
+const photoList = computed(() => photos.value?.member ?? [])
 
 /*
- * La couverture retombe sur la première photographie de la série quand
- * aucune n'a été désignée, comme prévu au modèle de données (issue #3).
+ * The cover falls back on the album's first photograph when none was
+ * chosen, as planned in the data model (issue #3).
  */
-const couverture = computed(() => album.value?.coverPhoto ?? liste.value[0])
+const cover = computed(() => album.value?.coverPhoto ?? photoList.value[0])
 
-const nombrePhotos = computed(() => album.value?.photoCount ?? liste.value.length)
+const photoCount = computed(() => album.value?.photoCount ?? photoList.value.length)
 
-/** Index de la photographie ouverte dans la visionneuse (issue #22). */
-const photoOuverte = ref<number | null>(null)
+/** Index of the photograph open in the lightbox (issue #22). */
+const openPhoto = ref<number | null>(null)
 
 useHead(() => ({
     title: album.value?.title ?? 'Série',
@@ -54,20 +57,20 @@ useHead(() => ({
 
 <template>
     <article v-if="album">
-        <header class="couverture hero relative min-h-[380px] items-end justify-items-start overflow-hidden bg-neutral bureau:min-h-[470px]">
+        <header class="album-cover hero relative min-h-[380px] items-end justify-items-start overflow-hidden bg-neutral desktop:min-h-[470px]">
             <img
-                v-if="couverture"
-                class="couverture__photo absolute inset-0 size-full object-cover"
-                :src="urlMedia(couverture.contentUrl)"
-                :alt="couverture.alt"
+                v-if="cover"
+                class="album-cover__photo absolute inset-0 size-full object-cover"
+                :src="mediaUrl(cover.contentUrl)"
+                :alt="cover.alt"
                 fetchpriority="high"
                 decoding="async"
             >
-            <!-- Voile dense dès le retour aux albums : le surtitre doré y
-                 garde 4,5:1 quelle que soit la couverture (issue #33). -->
+            <!-- Dense overlay from the "back to albums" link down: the gold
+                 eyebrow keeps 4.5:1 whatever the cover (issue #33). -->
             <div class="absolute inset-0 bg-linear-to-b from-neutral/50 via-neutral/80 via-45% to-neutral/90" />
 
-            <div class="hero-content relative w-full max-w-none flex-col items-start gap-4 px-5.5 pb-9 bureau:px-10 bureau:pb-11">
+            <div class="hero-content relative w-full max-w-none flex-col items-start gap-4 px-5.5 pb-9 desktop:px-10 desktop:pb-11">
                 <NuxtLink
                     to="/albums"
                     class="link link-hover font-mono text-[11px] uppercase tracking-[2px] text-neutral-content/80 hover:text-neutral-content"
@@ -77,8 +80,8 @@ useHead(() => ({
 
                 <div class="flex flex-col gap-2">
                     <p class="font-mono text-[11px] uppercase tracking-[4px] text-accent">
-                        {{ album.category.name }} · {{ nombrePhotos }}
-                        {{ nombrePhotos > 1 ? 'photos' : 'photo' }}
+                        {{ album.category.name }} · {{ photoCount }}
+                        {{ photoCount > 1 ? 'photos' : 'photo' }}
                     </p>
 
                     <h1 class="font-display text-[clamp(44px,7.2vw,104px)] font-semibold leading-[0.95] tracking-[-2px] text-neutral-content">
@@ -92,26 +95,26 @@ useHead(() => ({
             </div>
         </header>
 
-        <div class="px-5.5 pt-10 pb-20 bureau:px-10 bureau:pt-13 bureau:pb-25">
-            <!-- Même mosaïque que la galerie, sans légende : la couverture a
-                 déjà annoncé la catégorie et le titre de la série. -->
-            <div v-if="liste.length" class="columns-1 gap-3.5 *:mb-3.5 *:break-inside-avoid tablette:columns-2 bureau:columns-3">
-                <AppCartePhoto
-                    v-for="(photo, rang) in liste"
+        <div class="px-5.5 pt-10 pb-20 desktop:px-10 desktop:pt-13 desktop:pb-25">
+            <!-- Same masonry as the gallery, without captions: the cover has
+                 already announced the album's category and title. -->
+            <div v-if="photoList.length" class="columns-1 gap-3.5 *:mb-3.5 *:break-inside-avoid tablet:columns-2 desktop:columns-3">
+                <AppPhotoCard
+                    v-for="(photo, position) in photoList"
                     :key="photo['@id']"
                     :photo="photo"
-                    variante="mosaique"
-                    :avec-legende="false"
-                    :prioritaire="rang < 3"
-                    @ouvrir="photoOuverte = rang"
+                    variant="masonry"
+                    :with-caption="false"
+                    :priority="position < 3"
+                    @open="openPhoto = position"
                 />
             </div>
 
-            <p v-else class="serie__vide alert">
+            <p v-else class="album__empty alert">
                 Cette série ne contient encore aucune photographie publiée.
             </p>
 
-            <AppVisionneuse v-model:index="photoOuverte" :photos="liste" />
+            <AppLightbox v-model:index="openPhoto" :photos="photoList" />
         </div>
     </article>
 </template>

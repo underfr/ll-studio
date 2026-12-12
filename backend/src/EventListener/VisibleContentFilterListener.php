@@ -13,26 +13,36 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * Active VisibleContentFilter pour la requête HTTP en cours.
+ * Enables VisibleContentFilter for the current HTTP request.
  *
- * Le filtre est déclaré désactivé dans doctrine.yaml : il n'existe donc que
- * pendant une requête HTTP, jamais en console. C'est ce qui garde
- * doctrine:fixtures:load et les futures commandes à l'abri de ses effets.
+ * The filter is declared disabled in doctrine.yaml: it therefore only exists
+ * during an HTTP request, never in the console. That is what keeps
+ * doctrine:fixtures:load and future commands safe from its effects.
  *
- * La priorité 7 n'est pas arbitraire. Le pare-feu de Symfony résout le jeton à
- * la priorité 8 et rien ne tourne en dessous : plus haut, isGranted serait
- * évalué contre un jeton nul et un administrateur se verrait filtré comme un
- * visiteur anonyme.
+ * Priority 7 is not arbitrary. The Symfony firewall resolves the token at
+ * priority 8 and nothing runs below it: any higher, isGranted would be
+ * evaluated against a null token and an administrator would be filtered like
+ * an anonymous visitor.
  */
 #[AsEventListener(event: KernelEvents::REQUEST, priority: 7)]
 final readonly class VisibleContentFilterListener
 {
+    /**
+     * @param EntityManagerInterface $entityManager owner of the SQL filter collection
+     * @param ContentVisibility      $visibility    tells who is asking and whether they see everything
+     */
     public function __construct(
         private EntityManagerInterface $entityManager,
         private ContentVisibility $visibility,
     ) {
     }
 
+    /**
+     * Enables the visibility SQL filter at the start of each main request,
+     * once the firewall knows who the caller is.
+     *
+     * @param RequestEvent $event kernel request event
+     */
     public function __invoke(RequestEvent $event): void
     {
         if (!$event->isMainRequest()) {
@@ -42,11 +52,10 @@ final readonly class VisibleContentFilterListener
         $filters = $this->entityManager->getFilters();
 
         /*
-         * Repartir d'une instance propre rend l'écoute idempotente. Sous
-         * PHP-FPM le processus est remis à plat entre deux requêtes, mais si le
-         * projet passait un jour à un modèle à processus résident, un
-         * identifiant de propriétaire positionné pour un visiteur resterait
-         * collé pour le suivant.
+         * Starting from a clean instance makes the listener idempotent. Under
+         * PHP-FPM the process is reset between two requests, but if the
+         * project ever moved to a long-running worker model, an owner
+         * identifier set for one visitor would stick for the next one.
          */
         if ($filters->isEnabled(VisibleContentFilter::NAME)) {
             $filters->disable(VisibleContentFilter::NAME);
@@ -56,11 +65,11 @@ final readonly class VisibleContentFilterListener
             return;
         }
 
-        $filtre = $filters->enable(VisibleContentFilter::NAME);
-        $lecteur = $this->visibility->viewer();
+        $filter = $filters->enable(VisibleContentFilter::NAME);
+        $viewer = $this->visibility->viewer();
 
-        if (null !== $lecteur && null !== $lecteur->getId()) {
-            $filtre->setParameter(VisibleContentFilter::OWNER_PARAM, $lecteur->getId(), Types::INTEGER);
+        if (null !== $viewer && null !== $viewer->getId()) {
+            $filter->setParameter(VisibleContentFilter::OWNER_PARAM, $viewer->getId(), Types::INTEGER);
         }
     }
 }

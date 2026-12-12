@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Photo management (placeholder until issues #27 and #29). */
 definePageMeta({ layout: 'admin' })
 
 useHead({ title: 'Photos' })
@@ -6,7 +7,7 @@ useHead({ title: 'Photos' })
 
 <template>
     <section>
-        <AdminEnTetePage rubrique="Photos" titre="Photographies" />
+        <AdminPageHeader section="Photos" title="Photographies" />
 
         <div class="alert" role="note">
             <svg class="size-5 shrink-0 text-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">

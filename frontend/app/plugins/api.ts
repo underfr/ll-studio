@@ -1,23 +1,23 @@
 /**
- * Instance $fetch préconfigurée pour l'API du portfolio.
+ * $fetch instance preconfigured for the portfolio API, provided as $api.
  *
- * Centraliser la configuration ici plutôt que de la répéter à chaque appel
- * évite qu'une requête oublie l'URL de base ou l'en-tête Accept.
+ * Centralizing the configuration here rather than repeating it on every call
+ * prevents a request from forgetting the base URL or the Accept header.
  *
- * L'instance reste anonyme : le site public n'envoie jamais de jeton. Les
- * requêtes du back-office passent par useSession().requete, qui ajoute le
- * jeton d'accès et le renouvelle à l'expiration (issue #25).
+ * The instance stays anonymous: the public site never sends a token. Back
+ * office requests go through useSession().request, which adds the access
+ * token and renews it when it expires (issue #25).
  */
 export default defineNuxtPlugin(() => {
     const config = useRuntimeConfig()
 
     /*
-     * Deux origines pour la même API :
+     * Two origins for the same API:
      *
-     * - pendant le rendu serveur, Nuxt tourne dans le réseau Docker et joint
-     *   directement le conteneur nginx, sans repasser par le port publié sur
-     *   la machine hôte ;
-     * - dans le navigateur, seule l'URL publique est joignable.
+     * - during server-side rendering, Nuxt runs inside the Docker network and
+     *   reaches the nginx container directly, without going through the port
+     *   published on the host;
+     * - in the browser, only the public URL is reachable.
      */
     const baseUrl = import.meta.server && config.apiBaseServer
         ? config.apiBaseServer

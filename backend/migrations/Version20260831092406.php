@@ -8,16 +8,28 @@ use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
 /**
- * Schéma initial du portfolio : catégories, photos, albums, utilisateurs
- * et messages de contact, plus la table de transport Messenger.
+ * Initial schema of the portfolio: categories, photos, albums, users and
+ * contact messages, plus the Messenger transport table.
+ *
+ * The contact message table was created as message_contact; it is renamed
+ * to contact_message by Version20261212120000. The SQL below is left as it
+ * was executed.
  */
 final class Version20260831092406 extends AbstractMigration
 {
+    /**
+     * Summary shown by doctrine:migrations:status and list.
+     */
     public function getDescription(): string
     {
-        return 'Schéma initial : category, photo, album, album_photo, user, message_contact.';
+        return 'Initial schema: category, photo, album, album_photo, user, message_contact.';
     }
 
+    /**
+     * Creates the tables, their indexes and foreign keys.
+     *
+     * @param Schema $schema schema before the migration, unused: the SQL is written out
+     */
     public function up(Schema $schema): void
     {
         $this->addSql('CREATE TABLE album (id INT AUTO_INCREMENT NOT NULL, title VARCHAR(120) NOT NULL, slug VARCHAR(140) NOT NULL, description LONGTEXT DEFAULT NULL, visible TINYINT NOT NULL, created_at DATETIME NOT NULL, updated_at DATETIME DEFAULT NULL, category_id INT NOT NULL, owner_id INT DEFAULT NULL, cover_photo_id INT DEFAULT NULL, UNIQUE INDEX UNIQ_39986E43989D9B62 (slug), INDEX IDX_39986E4312469DE2 (category_id), INDEX IDX_39986E437E3C61F9 (owner_id), INDEX IDX_39986E43A69B8AD7 (cover_photo_id), INDEX idx_album_visible_created (visible, created_at), PRIMARY KEY (id)) DEFAULT CHARACTER SET utf8mb4');
@@ -36,6 +48,11 @@ final class Version20260831092406 extends AbstractMigration
         $this->addSql('ALTER TABLE photo ADD CONSTRAINT FK_14B784187E3C61F9 FOREIGN KEY (owner_id) REFERENCES `user` (id) ON DELETE SET NULL');
     }
 
+    /**
+     * Drops the foreign keys, then every table created by up().
+     *
+     * @param Schema $schema schema before the rollback, unused
+     */
     public function down(Schema $schema): void
     {
         $this->addSql('ALTER TABLE album DROP FOREIGN KEY FK_39986E4312469DE2');

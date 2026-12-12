@@ -5,27 +5,27 @@ declare(strict_types=1);
 namespace App\Security;
 
 /**
- * Rôles applicatifs.
+ * Application roles.
  *
- * Symfony manipule les rôles comme de simples chaînes ; les regrouper dans
- * une énumération donne une source unique de vérité, réutilisée par la
- * validation de l'entité User, les fixtures et les règles d'accès.
+ * Symfony handles roles as plain strings; grouping them in an enum gives a
+ * single source of truth, reused by the User entity validation, the
+ * fixtures and the access rules.
  */
 enum Role: string
 {
     /**
-     * Tout compte authentifié. Attribué implicitement par User::getRoles().
+     * Any authenticated account. Granted implicitly by User::getRoles().
      */
     case USER = 'ROLE_USER';
 
     /**
-     * Accès complet au back-office : photos, albums, catégories, messages
-     * et comptes.
+     * Full access to the back office: photos, albums, categories, messages
+     * and accounts.
      */
     case ADMIN = 'ROLE_ADMIN';
 
     /**
-     * Valeurs acceptées par la validation du champ `roles`.
+     * Values accepted by the validation of the `roles` field.
      *
      * @return list<string>
      */
@@ -34,6 +34,11 @@ enum Role: string
         return array_map(static fn (self $role): string => $role->value, self::cases());
     }
 
+    /**
+     * Label of the role for display, in French like the rest of the interface.
+     *
+     * @return string label such as "Administrateur"
+     */
     public function label(): string
     {
         return match ($this) {

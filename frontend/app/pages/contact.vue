@@ -1,10 +1,14 @@
 <script setup lang="ts">
+/**
+ * Contact page. The form itself comes with issue #41; until then the page
+ * only announces it.
+ */
 useHead({ title: 'Contact' })
 </script>
 
 <template>
-    <section class="mx-auto max-w-360 px-5.5 py-24 bureau:px-10">
-        <p class="surtitre">Contact</p>
+    <section class="mx-auto max-w-360 px-5.5 py-24 desktop:px-10">
+        <p class="eyebrow">Contact</p>
         <h1 class="mt-4 max-w-[18ch] font-display text-[clamp(40px,7vw,76px)]">Parlons de votre projet.</h1>
 
         <div class="alert mt-8 max-w-2xl" role="note">

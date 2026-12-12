@@ -8,11 +8,11 @@ use Doctrine\ORM\Mapping as ORM;
 use Gesdinet\JWTRefreshTokenBundle\Entity\RefreshToken as BaseRefreshToken;
 
 /**
- * Jeton de rafraîchissement persisté, consommé par POST /api/token/refresh.
+ * Persisted refresh token, consumed by POST /api/token/refresh.
  *
- * L'entité n'est volontairement pas exposée par API Platform : elle ne
- * transite jamais autrement que dans la réponse de login et le corps de la
- * requête de rafraîchissement.
+ * The entity is deliberately not exposed by API Platform: the token only
+ * ever travels in the HttpOnly cookie set by the login response and sent
+ * back to the refresh and logout routes.
  */
 #[ORM\Entity]
 #[ORM\Table(name: 'refresh_token')]

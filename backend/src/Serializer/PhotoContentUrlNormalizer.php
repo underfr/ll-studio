@@ -14,15 +14,20 @@ use Symfony\Component\Serializer\SerializerInterface;
 use Vich\UploaderBundle\Storage\StorageInterface;
 
 /**
- * Renseigne Photo::$contentUrl juste avant la sérialisation.
+ * Fills Photo::$contentUrl right before serialization.
  *
- * La base ne stocke que le nom du fichier ; l'URL publique dépend du mapping
- * VichUploader (uri_prefix). La calculer ici évite de figer le préfixe dans
- * la base et de devoir migrer si le dossier de stockage change.
+ * The database only stores the file name; the public URL depends on the
+ * VichUploader mapping (uri_prefix). Computing it here avoids freezing the
+ * prefix in the database and having to migrate if the storage folder
+ * changes.
  */
 #[AsDecorator('api_platform.jsonld.normalizer.item')]
 final readonly class PhotoContentUrlNormalizer implements NormalizerInterface, SerializerAwareInterface
 {
+    /**
+     * @param NormalizerInterface $decorated normalizer of API Platform, which does the actual work
+     * @param StorageInterface    $storage   VichUploader storage, which knows the public path of each mapping
+     */
     public function __construct(
         #[AutowireDecorated]
         private NormalizerInterface $decorated,
@@ -30,6 +35,13 @@ final readonly class PhotoContentUrlNormalizer implements NormalizerInterface, S
     ) {
     }
 
+    /**
+     * Fills contentUrl on a photo, then hands over to the decorated normalizer.
+     *
+     * @param mixed                $data    object or value being serialized
+     * @param string|null          $format  output format, such as jsonld
+     * @param array<string, mixed> $context serializer context
+     */
     public function normalize(mixed $data, ?string $format = null, array $context = []): ArrayObject|array|string|int|float|bool|null
     {
         if ($data instanceof Photo) {
@@ -39,6 +51,13 @@ final readonly class PhotoContentUrlNormalizer implements NormalizerInterface, S
         return $this->decorated->normalize($data, $format, $context);
     }
 
+    /**
+     * Supports whatever the decorated normalizer supports.
+     *
+     * @param mixed                $data    object or value being serialized
+     * @param string|null          $format  output format
+     * @param array<string, mixed> $context serializer context
+     */
     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
     {
         return $this->decorated->supportsNormalization($data, $format, $context);
@@ -53,9 +72,9 @@ final readonly class PhotoContentUrlNormalizer implements NormalizerInterface, S
     }
 
     /**
-     * Le Serializer s'injecte dans le normaliseur de tête, c'est-à-dire ce
-     * décorateur : il faut le transmettre au normaliseur décoré, qui en a
-     * besoin pour sérialiser les relations imbriquées.
+     * The Serializer injects itself into the outermost normalizer, that is
+     * this decorator: it must be passed on to the decorated normalizer, which
+     * needs it to serialize nested relations.
      */
     public function setSerializer(SerializerInterface $serializer): void
     {

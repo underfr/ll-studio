@@ -1,56 +1,62 @@
 /**
- * Gestion du focus des panneaux et fenêtres modales : menu mobile public,
- * panneau du back-office, visionneuse.
+ * Focus management for panels and modal windows: public mobile menu, back
+ * office panel, lightbox.
  */
 
 /**
- * Place le focus sur un élément dès qu'il devient visible.
+ * Moves the focus to an element as soon as it becomes visible.
  *
- * daisyUI ne rend visibles ses panneaux qu'après un court délai de
- * transition : un focus donné plus tôt viserait un élément encore masqué et
- * resterait sans effet.
+ * daisyUI only makes its panels visible after a short transition delay: a
+ * focus given earlier would target an element that is still hidden and
+ * would have no effect.
+ *
+ * @param element element to focus; nothing happens when it is missing
+ * @param attempts number of animation frames to wait at most
  */
-export function focaliserQuandVisible(element: HTMLElement | null | undefined, essais = 30): void {
-    if (!element || essais === 0) {
+export function focusWhenVisible(element: HTMLElement | null | undefined, attempts = 30): void {
+    if (!element || attempts === 0) {
         return
     }
 
-    // Sans checkVisibility (navigateurs anciens), on tente le focus aussitôt.
+    // Without checkVisibility (older browsers), focus is attempted at once.
     if (typeof element.checkVisibility !== 'function' || element.checkVisibility({ visibilityProperty: true })) {
         element.focus()
 
         return
     }
 
-    requestAnimationFrame(() => focaliserQuandVisible(element, essais - 1))
+    requestAnimationFrame(() => focusWhenVisible(element, attempts - 1))
 }
 
 /**
- * Garde Tab et Maj+Tab à l'intérieur d'un conteneur : après le dernier
- * élément focalisable vient le premier, et inversement. Rendre le reste de la
- * page inerte ne suffit pas : le focus partirait alors vers l'interface du
- * navigateur au lieu de reboucler.
+ * Keeps Tab and Shift+Tab inside a container: after the last focusable
+ * element comes the first one, and the other way round. Making the rest of
+ * the page inert is not enough: the focus would then leave for the browser
+ * interface instead of looping.
+ *
+ * @param event keydown event; anything other than Tab is ignored
+ * @param container element whose links and enabled buttons hold the focus
  */
-export function piegerTabulation(evenement: KeyboardEvent, conteneur: HTMLElement | null): void {
-    if (evenement.key !== 'Tab' || !conteneur) {
+export function trapFocus(event: KeyboardEvent, container: HTMLElement | null): void {
+    if (event.key !== 'Tab' || !container) {
         return
     }
 
-    const focusables = conteneur.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')
+    const focusables = container.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')
 
     if (focusables.length === 0) {
         return
     }
 
-    const premier = focusables[0]!
-    const dernier = focusables[focusables.length - 1]!
+    const first = focusables[0]!
+    const last = focusables[focusables.length - 1]!
 
-    if (evenement.shiftKey && document.activeElement === premier) {
-        evenement.preventDefault()
-        dernier.focus()
+    if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
     }
-    else if (!evenement.shiftKey && document.activeElement === dernier) {
-        evenement.preventDefault()
-        premier.focus()
+    else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
     }
 }

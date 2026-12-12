@@ -1,43 +1,44 @@
 /**
- * Garde du back-office (issue #25).
+ * Back office route guard (issue #25).
  *
- * Globale plutôt que déclarée page par page : toute route sous /admin est
- * protégée par défaut, et une page ajoutée plus tard ne peut pas l'être
- * par oubli. Seule la page de connexion reste ouverte.
+ * Global rather than declared page by page: every route under /admin is
+ * protected by default, and a page added later cannot be left unprotected
+ * by mistake. Only the login page stays open.
  *
- * Ce n'est qu'un confort d'interface. La sécurité repose sur l'API, qui
- * vérifie le jeton et le rôle à chaque opération : contourner cette garde
- * donnerait au mieux des écrans vides.
+ * It is only an interface convenience. Security relies on the API, which
+ * checks the token and the role on every operation: bypassing this guard
+ * would at best show empty screens.
  */
 export default defineNuxtRouteMiddleware(async (to) => {
-    const estBackOffice = to.path === '/admin' || to.path.startsWith('/admin/')
+    const isBackOffice = to.path === '/admin' || to.path.startsWith('/admin/')
 
-    // Le back-office est rendu côté navigateur : le serveur n'a rien à garder.
-    if (import.meta.server || !estBackOffice) {
+    // The back office is rendered in the browser: the server has nothing to
+    // guard.
+    if (import.meta.server || !isBackOffice) {
         return
     }
 
     const session = useSession()
-    const connecte = await session.restaurer()
+    const loggedIn = await session.restore()
 
-    if (to.path === '/admin/connexion') {
-        // Déjà connecté : inutile de revoir le formulaire.
-        if (connecte && session.estAdmin.value) {
-            return navigateTo(cheminDeRetour(to.query.redirection), { replace: true })
+    if (to.path === '/admin/login') {
+        // Already logged in: no need to see the form again.
+        if (loggedIn && session.isAdmin.value) {
+            return navigateTo(returnPath(to.query.redirect), { replace: true })
         }
 
         return
     }
 
-    if (!connecte) {
-        return navigateTo({ path: '/admin/connexion', query: { redirection: to.fullPath } })
+    if (!loggedIn) {
+        return navigateTo({ path: '/admin/login', query: { redirect: to.fullPath } })
     }
 
-    // Un compte valide mais sans ROLE_ADMIN n'a rien à faire ici : sa
-    // session est fermée pour ne pas laisser un jeton inutile en circulation.
-    if (!session.estAdmin.value) {
-        await session.deconnecter()
+    // A valid account without ROLE_ADMIN has nothing to do here: its session
+    // is closed so as not to leave a useless token in circulation.
+    if (!session.isAdmin.value) {
+        await session.logout()
 
-        return navigateTo({ path: '/admin/connexion', query: { raison: 'refuse' } })
+        return navigateTo({ path: '/admin/login', query: { reason: 'denied' } })
     }
 })
