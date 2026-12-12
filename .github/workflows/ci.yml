@@ -366,6 +366,12 @@ jobs:
       - name: Check the JWT key pair
         run: $COMPOSE exec -T php test -s config/jwt/private.pem
 
+      # Traefik adds a route once the container behind it reports healthy.
+      - name: Wait for the routes of Traefik
+        run: |
+          INSECURE=1 sh docker/scripts/wait-for-url.sh "https://$DOMAIN/robots.txt" 120
+          INSECURE=1 sh docker/scripts/wait-for-url.sh "https://api.$DOMAIN/api" 120
+
       - name: Smoke test over HTTPS
         run: INSECURE=1 sh docker/scripts/smoke-test.sh "$DOMAIN"
 
