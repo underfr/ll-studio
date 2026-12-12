@@ -1,0 +1,17 @@
+# Override of the development stack for the end-to-end tests of the CI
+# (.github/workflows/ci.yml):
+#
+#   docker compose -f docker/docker-compose.yml -f docker/compose.e2e.yaml up -d --build
+#
+# The front-end runs its production build instead of the development server.
+# The development server compiles each module on its first request: on a CI
+# runner, a test could click before the page was hydrated, and the click was
+# lost (CT-E2E-03 and CT-E2E-08 failed in 2 runs out of 4). A built front-end
+# hydrates at once, as in production. The API, the database and the fixtures
+# are those of the development stack.
+services:
+  frontend:
+    build:
+      target: prod
+    # No sources mounted: the build is in the image.
+    volumes: !reset []

@@ -1,0 +1,197 @@
+# Production stack of LL Studio (issue #36). See docs/deployment.md.
+#
+#   Internet --80/443--> traefik --+--> frontend  (Nuxt server)    https://DOMAIN
+#                                  +--> nginx --> php (Symfony)    https://api.DOMAIN
+#                                                  +--> database (MySQL)
+#
+# Traefik is the only container that publishes ports. It obtains the Let's
+# Encrypt certificates, redirects HTTP to HTTPS and adds the security headers
+# defined in traefik/dynamic.yaml. PHP and MySQL sit on an internal network
+# that has no route to the outside world.
+#
+# Settings and secrets come from docker/.env.prod, which is not versioned
+# (template: docker/.env.prod.example). Always pass it explicitly, from the
+# repository root:
+#
+#   docker compose --env-file docker/.env.prod -f docker/compose.prod.yaml up -d --build
+name: ll-studio-prod
+
+# Shared by every service: no privilege escalation inside the containers, and
+# rotated logs so that they cannot fill the disk.
+x-defaults: &defaults
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "5"
+
+services:
+  # Reverse proxy, TLS termination and security headers
+  traefik:
+    <<: *defaults
+    image: traefik:v3.8
+    command:
+      - --global.checkNewVersion=false
+      - --global.sendAnonymousUsage=false
+      - --log.level=INFO
+      - --accesslog=true
+      - --ping=true
+      # Only the containers labelled traefik.enable=true are exposed.
+      - --providers.docker=true
+      - --providers.docker.exposedByDefault=false
+      - --providers.docker.network=llstudio-edge
+      # Security headers and TLS options.
+      - --providers.file.filename=/etc/traefik/dynamic.yaml
+      # Port 80 only answers the ACME challenge and redirects to HTTPS.
+      - --entryPoints.web.address=:80
+      - --entryPoints.web.http.redirections.entryPoint.to=websecure
+      - --entryPoints.web.http.redirections.entryPoint.scheme=https
+      - --entryPoints.web.http.redirections.entryPoint.permanent=true
+      # Every router on port 443 gets a certificate and the common headers.
+      - --entryPoints.websecure.address=:443
+      - --entryPoints.websecure.http.tls.certResolver=letsencrypt
+      - --entryPoints.websecure.http.middlewares=security-headers@file
+      - --certificatesResolvers.letsencrypt.acme.email=${ACME_EMAIL:?Set ACME_EMAIL in docker/.env.prod}
+      - --certificatesResolvers.letsencrypt.acme.storage=/letsencrypt/acme.json
+      - --certificatesResolvers.letsencrypt.acme.httpChallenge.entryPoint=web
+      - --certificatesResolvers.letsencrypt.acme.caServer=${ACME_CA_SERVER:-https://acme-v02.api.letsencrypt.org/directory}
+    environment:
+      # Read by traefik/dynamic.yaml to write the Content-Security-Policy.
+      DOMAIN: ${DOMAIN:?Set DOMAIN in docker/.env.prod}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      # Read-only access to the Docker API, to discover the labelled containers.
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./traefik/dynamic.yaml:/etc/traefik/dynamic.yaml:ro
+      - letsencrypt:/letsencrypt
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    networks:
+      - edge
+
+  # Nuxt 4 server (server-side rendering)
+  frontend:
+    <<: *defaults
+    build:
+      context: ..
+      dockerfile: docker/node/Dockerfile
+      target: prod
+    depends_on:
+      - nginx
+    environment:
+      # API origin seen by the visitor's browser, written in the served HTML.
+      NUXT_PUBLIC_API_BASE: https://api.${DOMAIN}
+      # API origin seen by the Nuxt server, through the Docker network.
+      NUXT_API_BASE_SERVER: http://nginx
+    healthcheck:
+      # A static file: the check does not depend on the API being up.
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/robots.txt"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.front.rule=Host(`${DOMAIN}`)
+      - traefik.http.routers.front.entrypoints=websecure
+      - traefik.http.routers.front.middlewares=csp-front@file
+      - traefik.http.services.front.loadbalancer.server.port=3000
+    networks:
+      - edge
+
+  # Web server in front of PHP-FPM: serves public/ and the uploaded photos
+  nginx:
+    <<: *defaults
+    build:
+      context: ..
+      dockerfile: docker/php/Dockerfile
+      target: nginx
+    depends_on:
+      - php
+    volumes:
+      - uploads:/app/public/uploads:ro
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.api.rule=Host(`api.${DOMAIN}`)
+      - traefik.http.routers.api.entrypoints=websecure
+      - traefik.http.routers.api.middlewares=csp-api@file
+      - traefik.http.services.api.loadbalancer.server.port=80
+    networks:
+      - edge
+      - backend
+
+  # Symfony / API Platform API (PHP-FPM), sources and dependencies in the image
+  php:
+    <<: *defaults
+    build:
+      context: ..
+      dockerfile: docker/php/Dockerfile
+      target: prod
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      APP_ENV: prod
+      APP_DEBUG: "0"
+      APP_SECRET: ${APP_SECRET:?Set APP_SECRET in docker/.env.prod}
+      DEFAULT_URI: https://api.${DOMAIN}
+      DATABASE_URL: "mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@database:3306/${MYSQL_DATABASE}?serverVersion=8.4.0-mysql&charset=utf8mb4"
+      CORS_ALLOW_ORIGIN: ${CORS_ALLOW_ORIGIN:?Set CORS_ALLOW_ORIGIN in docker/.env.prod}
+      JWT_PASSPHRASE: ${JWT_PASSPHRASE:?Set JWT_PASSPHRASE in docker/.env.prod}
+      # PHP-FPM is only reachable through nginx, and nginx only through
+      # Traefik and the Nuxt server: the direct peer is always one of our
+      # proxies. Symfony can then read the visitor's IP address (used by the
+      # login throttling) and the HTTPS scheme from the forwarded headers.
+      SYMFONY_TRUSTED_PROXIES: REMOTE_ADDR
+      SYMFONY_TRUSTED_HEADERS: x-forwarded-for,x-forwarded-host,x-forwarded-proto,x-forwarded-port
+    volumes:
+      - uploads:/app/public/uploads
+      - jwt_keys:/app/config/jwt
+    networks:
+      - backend
+
+  # MySQL 8.4, never published on the host
+  database:
+    <<: *defaults
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in docker/.env.prod}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?Set MYSQL_DATABASE in docker/.env.prod}
+      MYSQL_USER: ${MYSQL_USER:?Set MYSQL_USER in docker/.env.prod}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in docker/.env.prod}
+    volumes:
+      - database_data:/var/lib/mysql
+    healthcheck:
+      # MYSQL_PWD keeps the password out of the process list.
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h 127.0.0.1 -uroot --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks:
+      - backend
+
+volumes:
+  database_data:
+  # Photos sent from the back office: written by php, served by nginx.
+  uploads:
+  # JWT key pair, generated on the first start of php.
+  jwt_keys:
+  # Let's Encrypt account and certificates.
+  letsencrypt:
+
+networks:
+  # Reached by Traefik. Fixed name, referenced by --providers.docker.network.
+  edge:
+    name: llstudio-edge
+  # Internal only: no route to the Internet, unreachable from Traefik.
+  backend:
+    internal: true
