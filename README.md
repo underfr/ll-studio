@@ -46,6 +46,12 @@ The code, the comments and the documentation are in English. The text shown to v
 - JWT authentication, with the refresh token in an HttpOnly cookie;
 - hidden content stays invisible to visitors at every depth of the API: lists, items, nested relations and counters.
 
+**Photo import tool** (`photo-mcp/`, on the photographer's machine):
+
+- local MCP server that indexes a large photo library, spots exact copies, bursts and blurry shots, and shows contact sheets to an MCP client such as Claude;
+- the client proposes the selection and writes the titles, alternative texts and descriptions; the user approves;
+- export to WebP within the limits of the API (metadata and GPS position removed) and upload through the API, into the right category and albums.
+
 ## Technical stack
 
 | Layer | Technology | Version |
@@ -62,6 +68,7 @@ The code, the comments and the documentation are in English. The text shown to v
 | Runtime | Node.js, pnpm | 24, 10 (in the container) |
 | Web server | Nginx (in front of PHP-FPM) | 1.29 |
 | Environment | Docker Compose | v2 |
+| Photo import tool | Node.js, MCP TypeScript SDK, sharp (libvips), Vitest | 24, 1.32, 0.35, 5.1 |
 | Tests (`tests` branch) | PHPUnit, Foundry | 13, 2 |
 | | Vitest, Vue Test Utils, Cypress | 5.0, 2.5, 16.1 |
 
@@ -106,6 +113,7 @@ ll-studio/
 │   ├── app/               pages, layouts, components, composables, middleware
 │   └── public/            static files (robots.txt, favicon)
 ├── docker/                Docker Compose stack, Dockerfiles, Nginx configuration
+├── photo-mcp/             local MCP server to sort and publish photos (see photo-mcp/README.md)
 ├── docs/                  operations, deployment, audits, test and audit plan
 └── .github/workflows/     continuous integration
 ```
@@ -226,6 +234,18 @@ curl http://localhost:8000/api/me -H "Authorization: Bearer <token>"
 | Accounts | `/api/users`, `/api/me` | administrator, or the account itself |
 | Authentication | `/api/login`, `/api/token/refresh`, `/api/token/invalidate` | public |
 
+### Photo import (MCP server)
+
+`photo-mcp/` is a local MCP server for the photographer's library: it indexes the folders, groups copies and bursts, shows contact sheets to Claude, which proposes the selection and writes the texts, then converts the chosen photos to WebP and publishes them through the API, only after an explicit agreement. It runs on the host, not in Docker:
+
+```bash
+cd photo-mcp
+pnpm install && pnpm build
+cp .env.example .env    # photo folders, and the administrator account to publish
+```
+
+Claude Code started from the repository root finds it through `.mcp.json`. Configuration, tools, workflow and command line: [photo-mcp/README.md](photo-mcp/README.md).
+
 ## Tests
 
 The automated tests are kept on the [`tests`](https://github.com/underfr/ll-studio/tree/tests) branch, regularly synchronized with `main`. They are written from **business rules** rather than from the code: 129 established rules, 155 test cases, each test tagged with the id of the case it verifies.
@@ -255,7 +275,7 @@ Warning: the Cypress suite reloads the fixtures, which resets the development da
 
 ## Continuous integration
 
-The [CI workflow](.github/workflows/ci.yml) runs on every push, on the pull requests to `main` and `tests`, and every Monday: Composer validation, `lint:container`, `lint:yaml` and PHPStan on the API, production build of the front end, audit of the PHP and JavaScript dependencies, the test suites when the branch contains them, and a build of the production stack checked by a smoke test over HTTPS. Results are on the [Actions page](https://github.com/underfr/ll-studio/actions/workflows/ci.yml).
+The [CI workflow](.github/workflows/ci.yml) runs on every push, on the pull requests to `main` and `tests`, and every Monday: Composer validation, `lint:container`, `lint:yaml` and PHPStan on the API, production build of the front end, type check, tests and build of the photo MCP server, audit of the PHP and JavaScript dependencies, the test suites when the branch contains them, and a build of the production stack checked by a smoke test over HTTPS. Results are on the [Actions page](https://github.com/underfr/ll-studio/actions/workflows/ci.yml).
 
 ## Deployment
 
@@ -275,6 +295,7 @@ Production runs on the same Docker images, behind Traefik with HTTPS. The full p
 |---|---|
 | [backend/README.md](backend/README.md) | structure of the API, key concepts, commands, environment variables |
 | [frontend/README.md](frontend/README.md) | structure of the Nuxt application, key concepts, commands, environment variables |
+| [photo-mcp/README.md](photo-mcp/README.md) | photo import MCP server: configuration, tools, workflow, command line |
 | [docs/operations.md](docs/operations.md) | operations on an installation (administrator account) |
 | [docs/deployment.md](docs/deployment.md) | production deployment |
 | [docs/back-end-audit.md](docs/back-end-audit.md) | audit of the API |
