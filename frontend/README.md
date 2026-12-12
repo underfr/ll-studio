@@ -103,6 +103,11 @@ docker compose -f docker/docker-compose.yml exec frontend pnpm <script>
 | `pnpm build` | production build in `.output/` |
 | `pnpm preview` | serve the production build locally |
 | `pnpm generate` | static generation (not used: the site needs server rendering) |
+| `pnpm lint` | ESLint (`eslint.config.mjs`): the recommended Nuxt rules and the formatting (4 spaces, single quotes, no semicolons) |
+| `pnpm lint:fix` | fixes what ESLint can fix |
+| `pnpm typecheck` | type check with vue-tsc of the four TypeScript projects that Nuxt generates (app, server, shared, node) |
+
+`pnpm lint` and `pnpm typecheck` read `.nuxt`, written by `nuxt prepare`, which `pnpm install` runs. The CI job "Front-end (build)" runs both before the production build. TypeScript is held at 6.0: TypeScript 7 no longer ships the JavaScript API that vue-tsc builds on.
 
 `node_modules` lives in a named Docker volume. To add a dependency, run in the container `pnpm add --store-dir=/pnpm/store <package>`, so that pnpm does not create a store inside the repository.
 
@@ -122,6 +127,7 @@ Under Docker, both come from `docker/.env`. Outside Docker, from `frontend/.env`
 ## Conventions
 
 - TypeScript everywhere, `<script setup lang="ts">` in components; props and emits are declared with types and documented on those types.
+- `pnpm lint` and `pnpm typecheck` pass with zero errors; `pnpm lint:fix` before committing fixes the formatting.
 - English for code, comments and JSDoc; French for every text a visitor or the administrator reads (labels, titles, `aria-label`, `alt`, page titles, messages).
 - JSDoc on every composable, exported function, plugin, middleware and component, explaining why rather than what.
 - Components are auto-imported and named by area: `App*` shared, `Home*` home page, `Gallery*` gallery, `Admin*` back office.

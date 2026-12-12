@@ -37,8 +37,8 @@ use Symfony\Component\Validator\Constraints as Assert;
             openapi: new OpenApiOperation(
                 summary: 'List albums',
                 description: "Paginated collection (12 items by default), sorted from newest to oldest.\n\n"
-                    ."Each album is returned without its list of photos: only the cover (`coverPhoto`) and the counter "
-                    ."(`photoCount`) are exposed, which is all the albums grid needs.",
+                    .'Each album is returned without its list of photos: only the cover (`coverPhoto`) and the counter '
+                    .'(`photoCount`) are exposed, which is all the albums grid needs.',
             ),
         ),
         new Get(

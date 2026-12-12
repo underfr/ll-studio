@@ -45,10 +45,10 @@ final readonly class UserPasswordHasherProcessor implements ProcessorInterface
      */
     public function process(mixed $data, Operation $operation, array $uriVariables = [], array $context = []): User
     {
-        if ($data instanceof User && null !== $data->getPlainPassword()) {
-            $data->setPassword(
-                $this->passwordHasher->hashPassword($data, $data->getPlainPassword())
-            );
+        $plainPassword = $data->getPlainPassword();
+
+        if (null !== $plainPassword) {
+            $data->setPassword($this->passwordHasher->hashPassword($data, $plainPassword));
             $data->eraseCredentials();
         }
 

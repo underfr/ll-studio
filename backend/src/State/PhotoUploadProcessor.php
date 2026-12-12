@@ -48,7 +48,7 @@ final readonly class PhotoUploadProcessor implements ProcessorInterface
     {
         $user = $this->security->getUser();
 
-        if ($data instanceof Photo && null === $data->getOwner() && $user instanceof User) {
+        if (null === $data->getOwner() && $user instanceof User) {
             $data->setOwner($user);
         }
 
