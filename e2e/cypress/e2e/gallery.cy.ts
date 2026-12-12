@@ -40,7 +40,8 @@ describe('Gallery', () => {
         filters().within(() => cy.findByRole('link', { name: 'Voiture' }).click())
 
         const check = () => {
-            cy.location('search').then((search) => {
+            // should, not then: the client-side navigation may still be running.
+            cy.location('search').should((search) => {
                 const params = new URLSearchParams(search)
                 expect(params.get('view')).to.eq('grid')
                 expect(params.get('category')).to.eq('voiture')

@@ -37,9 +37,13 @@ Cypress.Commands.add('visitHydrated', (path: string, options: Partial<Cypress.Vi
     cy.visit(path, options)
 
     // Nuxt renders the page on the server, then Vue hydrates it. A click before
-    // hydration is over can be lost: wait until Vue is mounted.
+    // hydration is over can be lost. Vue is mounted before an async page
+    // (Suspense) has finished hydrating: wait for Nuxt itself to report the
+    // end of hydration.
     cy.get('#__nuxt').should(($root) => {
-        expect(($root[0] as unknown as { __vue_app__?: unknown }).__vue_app__, 'hydrated application').to.exist
+        const app = ($root[0] as unknown as { __vue_app__?: { $nuxt?: { isHydrating?: boolean } } }).__vue_app__
+        expect(app, 'hydrated application').to.exist
+        expect(app?.$nuxt?.isHydrating, 'hydration over').to.eq(false)
     })
 })
 
