@@ -49,8 +49,8 @@ final class VisibleContentFilter extends SQLFilter
      * Adds the visibility condition to every SQL query on a photo or an album,
      * joins and lazy-loaded collections included.
      *
-     * @param ClassMetadata $targetEntity     metadata of the entity being queried
-     * @param string        $targetTableAlias SQL alias of its table in the query
+     * @param ClassMetadata<object> $targetEntity     metadata of the entity being queried
+     * @param string                $targetTableAlias SQL alias of its table in the query
      *
      * @return string SQL condition to add, or an empty string for unrestricted entities
      */
