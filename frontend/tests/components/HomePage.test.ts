@@ -35,7 +35,7 @@ beforeEach(() => {
 describe('Home page', () => {
     it('CT-CF-34 · opens on the most recent photo, shows the albums and features the second photo', async () => {
         state.photos = collection(photos(2))
-        state.albums = collection([1, 2, 3, 4].map(n => album({ '@id': `/api/albums/${n}`, 'slug': `album-${n}` })))
+        state.albums = collection([1, 2, 3, 4].map(n => album({ '@id': `/api/albums/${n}`, slug: `album-${n}` })))
         state.categories = collection([category('Spectacle'), category('Voiture'), category('Animaux')])
 
         const page = await mountSuspended(HomePage, { route: '/' })

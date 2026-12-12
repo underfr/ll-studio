@@ -32,7 +32,7 @@ mockNuxtImport('useRouter', original => () => {
     })
 })
 
-const ADMIN = { '@id': '/api/users/1', 'firstName': 'Studio', 'fullName': 'Studio Admin', 'roles': ['ROLE_ADMIN', 'ROLE_USER'] }
+const ADMIN = { '@id': '/api/users/1', firstName: 'Studio', fullName: 'Studio Admin', roles: ['ROLE_ADMIN', 'ROLE_USER'] }
 
 /** Error as thrown by $fetch, status included. */
 function httpError(statusCode: number, data: unknown = {}) {

@@ -44,7 +44,7 @@ describe('usePhotos', () => {
     })
 
     it('CT-UF-07 · encodes values, accents and dots included', () => {
-        usePhotos(() => ({ 'category.slug': 'spectacle', 'title': 'été à Nogaro' }))
+        usePhotos(() => ({ 'category.slug': 'spectacle', title: 'été à Nogaro' }))
 
         const url = new URL(lastUrl(), 'http://example.test')
         expect(url.searchParams.get('category.slug')).toBe('spectacle')
@@ -59,7 +59,7 @@ describe('useAlbum', () => {
     })
 
     it('CT-UF-08 · looks the album up by its slug and keeps the first one found', async () => {
-        const found = { '@id': '/api/albums/5', 'slug': 'puy-du-fou-2024' }
+        const found = { '@id': '/api/albums/5', slug: 'puy-du-fou-2024' }
         response.value = { member: [found], totalItems: 1 }
 
         const { album } = await useAlbum(() => 'puy-du-fou-2024')

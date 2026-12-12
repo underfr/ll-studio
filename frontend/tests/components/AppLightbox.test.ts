@@ -18,7 +18,7 @@ const added: HTMLElement[] = []
 async function mount(list: Photo[], index: number | null = null) {
     const wrapper = await mountSuspended(AppLightbox, {
         props: {
-            'photos': list,
+            photos: list,
             index,
             'onUpdate:index': (value: number | null) => wrapper.setProps({ index: value }),
         },
