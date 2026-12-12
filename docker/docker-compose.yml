@@ -1,7 +1,8 @@
+# Development stack. The production one is compose.prod.yaml (docs/deployment.md).
 name: ll-studio
 
 services:
-  # Base de données MySQL
+  # MySQL database
   database:
     image: mysql:8.4
     container_name: llstudio-database
@@ -26,7 +27,7 @@ services:
     networks:
       - llstudio
 
-  # API Symfony / API Platform (PHP-FPM)
+  # Symfony / API Platform API (PHP-FPM)
   php:
     build:
       context: ..
@@ -49,7 +50,7 @@ services:
     networks:
       - llstudio
 
-  # Serveur web devant PHP-FPM
+  # Web server in front of PHP-FPM
   nginx:
     image: nginx:1.29-alpine
     container_name: llstudio-nginx
@@ -64,7 +65,7 @@ services:
     networks:
       - llstudio
 
-  # Front Nuxt 4
+  # Nuxt 4 front-end
   frontend:
     build:
       context: ..
@@ -77,9 +78,9 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: 3000
-      # URL de l'API vue depuis le navigateur de l'utilisateur
+      # API URL seen by the user's browser
       NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE:-http://localhost:8000}
-      # URL de l'API vue depuis le serveur Nuxt (SSR), via le réseau Docker
+      # API URL seen by the Nuxt server (SSR), through the Docker network
       NUXT_API_BASE_SERVER: ${NUXT_API_BASE_SERVER:-http://nginx}
     ports:
       - "${FRONT_PORT:-3000}:3000"

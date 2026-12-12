@@ -1,0 +1,4 @@
+# Every file of this folder is read inside a Linux container: keep LF line
+# endings in the working tree, whatever core.autocrlf says. A shell script
+# checked out with CRLF would not even start.
+* text=auto eol=lf
