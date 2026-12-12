@@ -43,7 +43,7 @@ final class VisibleContentFilterTest extends KernelTestCase
     {
         $em = static::getContainer()->get(EntityManagerInterface::class);
         $filter = new VisibleContentFilter($em);
-        $filter->setParameter(VisibleContentFilter::OWNER_PARAM, "1) OR (1=1", Types::STRING);
+        $filter->setParameter(VisibleContentFilter::OWNER_PARAM, '1) OR (1=1', Types::STRING);
 
         $clause = $filter->addFilterConstraint($em->getClassMetadata(Photo::class), 'p0_');
 
