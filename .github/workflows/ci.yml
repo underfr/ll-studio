@@ -101,6 +101,9 @@ jobs:
       - name: Lint the YAML configuration
         run: php bin/console lint:yaml config --parse-tags
 
+      - name: Coding standard (PHP CS Fixer)
+        run: vendor/bin/php-cs-fixer fix --dry-run --diff --show-progress=none
+
       - name: Static analysis (PHPStan)
         if: hashFiles('backend/phpstan.dist.neon') != ''
         run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G --error-format=github
@@ -124,8 +127,16 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
 
+      # The install runs nuxt prepare, which writes the ESLint configuration
+      # and the TypeScript projects into .nuxt.
       - name: Install the dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Lint and formatting (ESLint)
+        run: pnpm lint
+
+      - name: Type check (vue-tsc)
+        run: pnpm typecheck
 
       - name: Build for production
         run: pnpm build
