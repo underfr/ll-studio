@@ -36,7 +36,7 @@ final readonly class UserPasswordHasherProcessor implements ProcessorInterface
      * Hashes the clear-text password when one was sent, forgets it, then lets
      * Doctrine save the account. Without a new password, the hash is kept.
      *
-     * @param mixed                $data         account built from the request
+     * @param User                 $data         account built from the request
      * @param Operation            $operation    operation being processed
      * @param array<string, mixed> $uriVariables variables of the URI
      * @param array<string, mixed> $context      context of the operation

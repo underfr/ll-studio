@@ -37,7 +37,7 @@ final readonly class PhotoUploadProcessor implements ProcessorInterface
      * Credits the new photo to the logged-in account, then lets Doctrine save
      * it. VichUploader writes the file during the flush.
      *
-     * @param mixed                $data         photo built from the multipart request
+     * @param Photo                $data         photo built from the multipart request
      * @param Operation            $operation    operation being processed
      * @param array<string, mixed> $uriVariables variables of the URI
      * @param array<string, mixed> $context      context of the operation
