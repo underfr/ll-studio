@@ -101,7 +101,7 @@ The front end keeps the access token in the memory of the browser tab only. On a
 From the repository root, the commands run in the PHP container:
 
 ```bash
-docker compose -f docker/docker-compose.yml exec php bin/console <command>
+docker compose -f docker/docker-compose.yml exec php php bin/console <command>
 ```
 
 | Command | Purpose |
@@ -115,6 +115,8 @@ docker compose -f docker/docker-compose.yml exec php bin/console <command>
 | `lint:yaml config --parse-tags` | check the YAML configuration |
 | `debug:router` | list the routes |
 | `cache:clear` | clear the cache of the current environment |
+
+`php bin/console` rather than `bin/console`: a Windows checkout may give `bin/console` CRLF line endings, which break its shebang inside the Linux container.
 
 To open a shell in the container: `docker compose -f docker/docker-compose.yml exec php sh`. Composer runs there too: `composer require <package>`.
 

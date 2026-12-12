@@ -149,14 +149,16 @@ The first start takes a few minutes: the PHP container installs the Composer dep
 
 **4. Create the database schema.**
 
+Console commands are run as `php bin/console` rather than `bin/console`: on Windows, git may check `bin/console` out with CRLF line endings, which breaks its shebang inside the Linux container.
+
 ```bash
-docker compose -f docker/docker-compose.yml exec php bin/console doctrine:migrations:migrate --no-interaction
+docker compose -f docker/docker-compose.yml exec php php bin/console doctrine:migrations:migrate --no-interaction
 ```
 
 **5. Load the demo data.**
 
 ```bash
-docker compose -f docker/docker-compose.yml exec php bin/console doctrine:fixtures:load --no-interaction
+docker compose -f docker/docker-compose.yml exec php php bin/console doctrine:fixtures:load --no-interaction
 ```
 
 This loads real portfolio content (seven categories, twelve photographs with their image files, two albums, contact messages) and a demo administrator account:
@@ -170,7 +172,7 @@ The password is a development value, set in `backend/config/services.yaml` and o
 **6. Optional: create your own administrator account.**
 
 ```bash
-docker compose -f docker/docker-compose.yml exec php bin/console app:create-admin
+docker compose -f docker/docker-compose.yml exec php php bin/console app:create-admin
 ```
 
 The command asks for the email address, the first name, the last name and the password (typed twice, hidden). See [docs/operations.md](docs/operations.md).
