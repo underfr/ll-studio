@@ -8,13 +8,13 @@ use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
 /**
- * Table des jetons de rafraîchissement (GesdinetJWTRefreshTokenBundle).
+ * Refresh token table (GesdinetJWTRefreshTokenBundle).
  */
 final class Version20260831095053 extends AbstractMigration
 {
     public function getDescription(): string
     {
-        return 'Ajoute la table refresh_token.';
+        return 'Adds the refresh_token table.';
     }
 
     public function up(Schema $schema): void

@@ -17,43 +17,46 @@ use Symfony\Component\Validator\ConstraintViolationListInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 /**
- * Crée le compte administrateur du back-office (issue #47).
+ * Creates the back office administrator account (issue #47).
  *
- * Les fixtures sont le seul autre endroit où naît un administrateur, et
- * leurs bundles ne sont pas chargés en production. L'opération POST de l'API
- * exige elle-même ROLE_ADMIN. Sans cette commande, un site fraîchement
- * déployé n'aurait aucun moyen d'ouvrir son back-office.
+ * Fixtures are the only other place where an administrator is born, and their
+ * bundles are not loaded in production. The API POST operation itself
+ * requires ROLE_ADMIN. Without this command, a freshly deployed site would
+ * have no way to open its back office.
  *
- * Le mot de passe n'est jamais un argument : passé sur la ligne de commande,
- * il resterait dans l'historique du shell et serait lisible dans la liste
- * des processus. Il est demandé en saisie masquée, deux fois.
+ * The password is never an argument: passed on the command line, it would
+ * stay in the shell history and be readable in the process list. It is asked
+ * for twice, with hidden input.
+ *
+ * The texts printed by the command stay in French: they are read by the
+ * site operator, like the rest of the interface.
  */
 #[AsCommand(
-    name: 'app:creer-admin',
+    name: 'app:create-admin',
     description: 'Crée un compte administrateur du back-office',
-    help: <<<'AIDE'
+    help: <<<'HELP'
         Crée un compte doté de ROLE_ADMIN, capable de se connecter au back-office.
 
         Les arguments absents sont demandés un par un. Le mot de passe est
         toujours saisi de façon masquée, jamais passé en argument :
 
-          <info>php bin/console app:creer-admin admin@exemple.fr Prénom Nom</info>
+          <info>php bin/console app:create-admin admin@exemple.fr Prénom Nom</info>
 
         En production, depuis l'hôte :
 
-          <info>docker compose exec php bin/console app:creer-admin</info>
+          <info>docker compose exec php bin/console app:create-admin</info>
 
         Les règles sont celles de l'API : adresse valide et inutilisée,
         mot de passe de 8 caractères au moins.
-        AIDE,
+        HELP,
 )]
-final readonly class CreerAdminCommand
+final readonly class CreateAdminCommand
 {
     /**
-     * Libellés des champs de l'entité, pour des erreurs lisibles par
-     * l'exploitant plutôt que des noms de propriétés PHP.
+     * Entity field labels, so that errors read as the operator's vocabulary
+     * rather than PHP property names.
      */
-    private const array LIBELLES = [
+    private const array FIELD_LABELS = [
         'email' => 'Adresse e-mail',
         'firstName' => 'Prénom',
         'lastName' => 'Nom',
@@ -72,48 +75,48 @@ final readonly class CreerAdminCommand
         #[Argument('Adresse e-mail, qui sert d\'identifiant de connexion'), Ask('Adresse e-mail')]
         string $email,
         #[Argument('Prénom affiché dans le back-office'), Ask('Prénom')]
-        string $prenom,
+        string $firstName,
         #[Argument('Nom affiché dans le back-office'), Ask('Nom')]
-        string $nom,
+        string $lastName,
     ): int {
         $admin = (new User())
             ->setEmail(trim($email))
-            ->setFirstName(trim($prenom))
-            ->setLastName(trim($nom))
+            ->setFirstName(trim($firstName))
+            ->setLastName(trim($lastName))
             ->setRoles([Role::ADMIN->value]);
 
         /*
-         * Premier passage avant de demander le mot de passe : une adresse
-         * déjà prise est signalée tout de suite, sans faire saisir deux fois
-         * un mot de passe pour rien.
+         * First pass before asking for the password: an address already in
+         * use is reported straight away, without making the operator type a
+         * password twice for nothing.
          */
-        if ($this->signalerErreurs($io, $this->validator->validate($admin))) {
+        if ($this->reportViolations($io, $this->validator->validate($admin))) {
             return Command::INVALID;
         }
 
-        $motDePasse = $io->askHidden('Mot de passe');
+        $password = $io->askHidden('Mot de passe');
 
-        // En mode non interactif, la question renvoie null sans rien demander.
-        if (null === $motDePasse) {
+        // In non-interactive mode, the question returns null without asking.
+        if (null === $password) {
             $io->error('Le mot de passe se saisit de façon interactive : relancez la commande sans --no-interaction.');
 
             return Command::INVALID;
         }
 
-        if ($motDePasse !== $io->askHidden('Confirmation du mot de passe')) {
+        if ($password !== $io->askHidden('Confirmation du mot de passe')) {
             $io->error('Les deux saisies du mot de passe ne correspondent pas.');
 
             return Command::INVALID;
         }
 
-        $admin->setPlainPassword($motDePasse);
+        $admin->setPlainPassword($password);
 
-        // Mêmes groupes que l'opération POST /api/users.
-        if ($this->signalerErreurs($io, $this->validator->validate($admin, groups: ['Default', 'user:create']))) {
+        // Same groups as the POST /api/users operation.
+        if ($this->reportViolations($io, $this->validator->validate($admin, groups: ['Default', 'user:create']))) {
             return Command::INVALID;
         }
 
-        $admin->setPassword($this->passwordHasher->hashPassword($admin, $motDePasse));
+        $admin->setPassword($this->passwordHasher->hashPassword($admin, $password));
         $admin->eraseCredentials();
 
         $this->entityManager->persist($admin);
@@ -125,23 +128,23 @@ final readonly class CreerAdminCommand
     }
 
     /**
-     * Affiche les violations de validation, une ligne par champ fautif.
+     * Prints the validation violations, one line per invalid field.
      *
-     * @return bool vrai si au moins une violation a été signalée
+     * @return bool true if at least one violation was reported
      */
-    private function signalerErreurs(SymfonyStyle $io, ConstraintViolationListInterface $violations): bool
+    private function reportViolations(SymfonyStyle $io, ConstraintViolationListInterface $violations): bool
     {
         if (0 === \count($violations)) {
             return false;
         }
 
-        $lignes = [];
+        $lines = [];
         foreach ($violations as $violation) {
-            $champ = $violation->getPropertyPath();
-            $lignes[] = \sprintf('%s : %s', self::LIBELLES[$champ] ?? $champ, $violation->getMessage());
+            $field = $violation->getPropertyPath();
+            $lines[] = \sprintf('%s : %s', self::FIELD_LABELS[$field] ?? $field, $violation->getMessage());
         }
 
-        $io->error($lignes);
+        $io->error($lines);
 
         return true;
     }

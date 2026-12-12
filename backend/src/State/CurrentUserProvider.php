@@ -11,11 +11,11 @@ use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 
 /**
- * Fournit à GET /api/me le compte du porteur du jeton (issue #62).
+ * Provides GET /api/me with the account of the token bearer (issue #62).
  *
- * Le front n'a pas d'identifiant à demander : le jeton d'accès ne transporte
- * que l'adresse e-mail. Cette opération lui permet de vérifier la session
- * auprès du serveur et d'afficher le nom de l'administrateur connecté.
+ * The front end has no identifier to ask for: the access token only carries
+ * the email address. This operation lets it check the session with the
+ * server and display the name of the logged-in administrator.
  *
  * @implements ProviderInterface<User>
  */
@@ -31,10 +31,10 @@ final readonly class CurrentUserProvider implements ProviderInterface
         $user = $this->security->getUser();
 
         /*
-         * Sans compte, refuser plutôt que renvoyer null : API Platform
-         * répondrait 404, comme si la route n'existait pas. L'exception est
-         * convertie en 401 par le pare-feu, comme sur toute opération
-         * protégée appelée sans jeton.
+         * Without an account, deny rather than return null: API Platform
+         * would answer 404, as if the route did not exist. The firewall turns
+         * the exception into a 401, like on any protected operation called
+         * without a token.
          */
         if (!$user instanceof User) {
             throw new AccessDeniedException('Authentification requise.');

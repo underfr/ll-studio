@@ -26,8 +26,8 @@ final class UserFactory extends PersistentObjectFactory
     }
 
     /**
-     * « password » contient ici le mot de passe en clair : il est haché dans
-     * initialize(), juste après l'instanciation de l'entité.
+     * "password" holds the clear-text password here: it is hashed in
+     * initialize(), right after the entity is instantiated.
      */
     #[\Override]
     protected function defaults(): array|callable

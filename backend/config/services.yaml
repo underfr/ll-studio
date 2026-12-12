@@ -7,10 +7,10 @@
 # Put parameters here that don't need to change on each machine where the app is deployed
 # https://symfony.com/doc/current/best_practices.html#use-parameters-for-application-configuration
 parameters:
-    # Mot de passe du compte de démonstration créé par les fixtures. Défini ici
-    # plutôt que dans .env.example seul : une installation dont le .env est
-    # antérieur à cette variable continue ainsi de charger les fixtures. À
-    # redéfinir par la variable d'environnement du même nom si besoin.
+    # Password of the demo account created by the fixtures. Defined here
+    # rather than only in .env.example: an installation whose .env predates
+    # this variable can still load the fixtures. Override it with the
+    # environment variable of the same name if needed.
     env(FIXTURES_ADMIN_PASSWORD): 'Demo-LLStudio-2026!'
 
 services:

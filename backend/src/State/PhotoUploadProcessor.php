@@ -12,11 +12,11 @@ use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
- * Rattache la photo téléversée au compte qui l'envoie.
+ * Attaches the uploaded photo to the account that sends it.
  *
- * L'auteur n'est pas un champ du formulaire : le laisser au client
- * permettrait d'attribuer une photo à quelqu'un d'autre, et donc de
- * contourner le ContentVoter qui s'appuie sur la propriété.
+ * The owner is not a form field: leaving it to the client would allow
+ * assigning a photo to someone else, and therefore bypassing the
+ * ContentVoter, which relies on ownership.
  *
  * @implements ProcessorInterface<Photo, Photo>
  */

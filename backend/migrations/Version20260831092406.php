@@ -8,14 +8,18 @@ use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
 
 /**
- * Schéma initial du portfolio : catégories, photos, albums, utilisateurs
- * et messages de contact, plus la table de transport Messenger.
+ * Initial schema of the portfolio: categories, photos, albums, users and
+ * contact messages, plus the Messenger transport table.
+ *
+ * The contact message table was created as message_contact; it is renamed
+ * to contact_message by Version20261212120000. The SQL below is left as it
+ * was executed.
  */
 final class Version20260831092406 extends AbstractMigration
 {
     public function getDescription(): string
     {
-        return 'Schéma initial : category, photo, album, album_photo, user, message_contact.';
+        return 'Initial schema: category, photo, album, album_photo, user, message_contact.';
     }
 
     public function up(Schema $schema): void

@@ -29,27 +29,27 @@ use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Utilisateur du back-office. Le portfolio n'a qu'un administrateur, mais
- * l'entité reste générique pour permettre l'ajout de comptes (cf. issue #12).
+ * Back office user. The portfolio has a single administrator, but the entity
+ * stays generic so that more accounts can be added (see issue #12).
  */
 #[ApiResource(
-    description: 'Comptes du back-office.',
+    description: 'Back office accounts.',
     operations: [
-        new GetCollection(security: "is_granted('ROLE_ADMIN')", openapi: new OpenApiOperation(summary: 'Lister les comptes')),
-        new Get(security: "is_granted('ROLE_ADMIN') or object == user", openapi: new OpenApiOperation(summary: 'Consulter un compte')),
-        // Compte du porteur du jeton (issue #62). Sans item_uri_template,
-        // la réponse porterait /api/me comme @id : un identifiant qui
-        // désigne un compte différent selon qui le lit. Le contexte renvoie
-        // vers l'IRI canonique /api/users/{id}.
+        new GetCollection(security: "is_granted('ROLE_ADMIN')", openapi: new OpenApiOperation(summary: 'List accounts')),
+        new Get(security: "is_granted('ROLE_ADMIN') or object == user", openapi: new OpenApiOperation(summary: 'Get an account')),
+        // Account of the token bearer (issue #62). Without
+        // item_uri_template, the response would carry /api/me as its @id: an
+        // identifier that points to a different account depending on who
+        // reads it. The context points to the canonical IRI /api/users/{id}.
         new Get(
             uriTemplate: '/me',
             normalizationContext: ['groups' => ['user:read'], 'item_uri_template' => '/users/{id}{._format}'],
             security: "is_granted('ROLE_USER')",
             provider: CurrentUserProvider::class,
             openapi: new OpenApiOperation(
-                summary: 'Consulter son propre compte',
-                description: "Renvoie le compte du porteur du jeton d'accès. Sert au back-office à vérifier la "
-                    .'session et à afficher le nom de la personne connectée.',
+                summary: 'Get your own account',
+                description: 'Returns the account of the access token bearer. The back office uses it to check the '
+                    .'session and to display the name of the logged-in person.',
             ),
         ),
         new Post(
@@ -57,20 +57,20 @@ use Symfony\Component\Validator\Constraints as Assert;
             processor: UserPasswordHasherProcessor::class,
             validationContext: ['groups' => ['Default', 'user:create']],
             openapi: new OpenApiOperation(
-                summary: 'Créer un compte',
-                description: "Le mot de passe se transmet en clair dans `plainPassword` : il est haché avant "
-                    ."enregistrement et n'est jamais relu. La colonne `password` n'est exposée par aucun groupe.",
+                summary: 'Create an account',
+                description: 'The password is sent in clear text in `plainPassword`: it is hashed before being '
+                    .'stored and is never read back. The `password` column is exposed by no group.',
             ),
         ),
         new Patch(
             security: "is_granted('ROLE_ADMIN') or object == user",
             processor: UserPasswordHasherProcessor::class,
             openapi: new OpenApiOperation(
-                summary: 'Modifier un compte',
-                description: "Transmettre `plainPassword` change le mot de passe ; l'omettre le laisse inchangé.",
+                summary: 'Update an account',
+                description: 'Sending `plainPassword` changes the password; leaving it out keeps it unchanged.',
             ),
         ),
-        new Delete(security: "is_granted('ROLE_ADMIN')", openapi: new OpenApiOperation(summary: 'Supprimer un compte')),
+        new Delete(security: "is_granted('ROLE_ADMIN')", openapi: new OpenApiOperation(summary: 'Delete an account')),
     ],
     normalizationContext: ['groups' => ['user:read']],
     denormalizationContext: ['groups' => ['user:write']],
@@ -97,13 +97,13 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     private string $email = '';
 
     /**
-     * Rôles explicitement accordés au compte. ROLE_USER est ajouté à la
-     * volée par getRoles() et n'a donc pas à figurer ici.
+     * Roles explicitly granted to the account. ROLE_USER is added on the fly
+     * by getRoles() and therefore does not need to be stored here.
      *
      * @var list<string>
      */
     #[ApiProperty(
-        description: 'Rôles accordés au compte. ROLE_USER est implicite. Seul un administrateur peut les modifier.',
+        description: 'Roles granted to the account. ROLE_USER is implicit. Only an administrator can change them.',
         example: ['ROLE_ADMIN'],
         security: "is_granted('ROLE_ADMIN')",
     )]
@@ -116,17 +116,17 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     private array $roles = [];
 
     /**
-     * Mot de passe haché, jamais exposé par l'API (cf. issue #6).
+     * Hashed password, never exposed by the API (see issue #6).
      */
     #[ORM\Column]
     private string $password = '';
 
     /**
-     * Mot de passe en clair reçu à la création ou à la modification d'un
-     * compte. Il n'est pas persisté : UserPasswordHasherProcessor le hache
-     * puis vide cette propriété.
+     * Clear-text password received when an account is created or updated.
+     * It is not persisted: UserPasswordHasherProcessor hashes it, then
+     * clears this property.
      */
-    #[ApiProperty(description: 'Mot de passe en clair. Écriture seule : il est haché puis oublié.', example: 'ChangezCeMotDePasse!2026')]
+    #[ApiProperty(description: 'Clear-text password. Write only: it is hashed, then forgotten.', example: 'ChangeThisPassword!2026')]
     #[Groups(['user:write'])]
     #[Assert\NotBlank(groups: ['user:create'])]
     #[Assert\Length(min: 8, max: 4096)]
@@ -185,7 +185,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     }
 
     /**
-     * Identifiant unique utilisé par le composant Security.
+     * Unique identifier used by the Security component.
      */
     public function getUserIdentifier(): string
     {
@@ -198,7 +198,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function getRoles(): array
     {
         $roles = $this->roles;
-        // Tout utilisateur authentifié possède au minimum ROLE_USER.
+        // Every authenticated user has at least ROLE_USER.
         $roles[] = Role::USER->value;
 
         return array_values(array_unique($roles));
@@ -239,7 +239,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     }
 
     /**
-     * Efface le mot de passe en clair dès qu'il a été haché.
+     * Clears the clear-text password as soon as it has been hashed.
      */
     public function eraseCredentials(): void
     {

@@ -25,49 +25,49 @@ use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Série photographique regroupant plusieurs photos autour d'un même sujet
- * (« Aurores Boréales », « Puy du Fou 2024 »…). Une photo peut figurer dans
- * plusieurs albums.
+ * Photographic series grouping several photos around a single subject
+ * ("Aurores Boréales", "Puy du Fou 2024"...). A photo can appear in several
+ * albums.
  */
 #[ApiResource(
-    description: 'Séries photographiques regroupant plusieurs photos.',
+    description: 'Photographic series grouping several photos.',
     operations: [
         new GetCollection(
             security: "is_granted('PUBLIC_ACCESS')",
             openapi: new OpenApiOperation(
-                summary: 'Lister les séries',
-                description: "Collection paginée (12 éléments par défaut), triée de la plus récente à la plus ancienne.\n\n"
-                    ."Chaque série est renvoyée sans sa liste de photos : seuls la couverture (`coverPhoto`) et le compteur "
-                    ."(`photoCount`) sont exposés, ce qui suffit à la grille de la page Galerie.",
+                summary: 'List albums',
+                description: "Paginated collection (12 items by default), sorted from newest to oldest.\n\n"
+                    ."Each album is returned without its list of photos: only the cover (`coverPhoto`) and the counter "
+                    ."(`photoCount`) are exposed, which is all the albums grid needs.",
             ),
         ),
         new Get(
             normalizationContext: ['groups' => ['album:read', 'album:item:read']],
             security: "is_granted('PUBLIC_ACCESS')",
             openapi: new OpenApiOperation(
-                summary: 'Consulter une série',
-                description: "Embarque cette fois la liste des photos de la série visibles par l'appelant, dans l'ordre d'ajout.",
+                summary: 'Get an album',
+                description: 'Also embeds the photos of the album that the caller is allowed to see, in the order they were added.',
             ),
         ),
         new Post(
             security: "is_granted('ROLE_ADMIN')",
             openapi: new OpenApiOperation(
-                summary: 'Créer une série',
-                description: "Réservé au back-office. `photos` accepte un tableau d'IRI de photos existantes.",
+                summary: 'Create an album',
+                description: 'Back office only. `photos` accepts an array of IRIs of existing photos.',
             ),
         ),
         new Patch(
             security: "is_granted('CONTENT_EDIT', object)",
             openapi: new OpenApiOperation(
-                summary: 'Modifier une série',
-                description: "Mise à jour partielle. Transmettre `photos` remplace intégralement la composition de la série.",
+                summary: 'Update an album',
+                description: 'Partial update. Sending `photos` replaces the whole composition of the album.',
             ),
         ),
         new Delete(
             security: "is_granted('CONTENT_DELETE', object)",
             openapi: new OpenApiOperation(
-                summary: 'Supprimer une série',
-                description: 'Les photos ne sont pas supprimées : seules les liaisons de la série le sont.',
+                summary: 'Delete an album',
+                description: 'The photos are not deleted: only their links to the album are.',
             ),
         ),
     ],
@@ -104,13 +104,13 @@ class Album
     private string $title = '';
 
     /**
-     * Identifiant lisible utilisé dans l'URL publique (/albums/aurores-boreales).
+     * Human-readable identifier used in the public URL (/albums/aurores-boreales).
      */
     #[ORM\Column(length: 140, unique: true)]
     #[Assert\NotBlank]
     #[Assert\Length(max: 140)]
     #[Assert\Regex(pattern: '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', message: 'Le slug ne peut contenir que des minuscules, des chiffres et des tirets.')]
-    #[ApiProperty(description: "Identifiant lisible utilisé dans l'URL publique de la série.", example: 'puy-du-fou-2024')]
+    #[ApiProperty(description: 'Human-readable identifier used in the public URL of the album.', example: 'puy-du-fou-2024')]
     #[Groups(['album:read', 'album:write'])]
     private string $slug = '';
 
@@ -142,12 +142,12 @@ class Album
     private ?User $owner = null;
 
     /**
-     * Photo utilisée en bandeau sur la page de l'album. Si elle n'est pas
-     * renseignée, le front retombe sur la première photo de la série.
+     * Photo used as the banner of the album page. When it is not set, the
+     * front end falls back to the first photo of the album.
      */
     #[ORM\ManyToOne(targetEntity: Photo::class)]
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
-    #[ApiProperty(description: "Photo affichée en bandeau. Si elle est absente, le front retombe sur la première photo de la série.")]
+    #[ApiProperty(description: 'Photo shown as the banner. When it is missing, the front end falls back to the first photo of the album.')]
     #[Groups(['album:read', 'album:write'])]
     private ?Photo $coverPhoto = null;
 
@@ -158,7 +158,7 @@ class Album
     #[ORM\JoinTable(name: 'album_photo')]
     #[ORM\JoinColumn(name: 'album_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
     #[ORM\InverseJoinColumn(name: 'photo_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
-    #[ApiProperty(description: "Photos de la série. En écriture, transmettre un tableau d'IRI ; le tableau remplace la composition existante.")]
+    #[ApiProperty(description: 'Photos of the album. On write, send an array of IRIs; it replaces the existing composition.')]
     #[Groups(['album:item:read', 'album:write'])]
     private Collection $photos;
 
@@ -281,13 +281,13 @@ class Album
     }
 
     /**
-     * Nombre de photos affiché sous le titre de l'album (« 24 photos »).
+     * Number of photos shown under the album title ("24 photos").
      *
-     * Le compteur reflète ce que l'appelant peut réellement consulter. Le corps
-     * n'a pas besoin de filtrer : la collection est chargée déjà restreinte par
-     * VisibleContentFilter, donc count() ne dénombre que le visible. Sans cette
-     * précision, un lecteur qui tombe sur `$this->photos->count()` conclurait
-     * que le compteur ment encore, ce qui était le cas avant l'issue #45.
+     * The counter reflects what the caller can actually see. The body does
+     * not need to filter: the collection is loaded already restricted by
+     * VisibleContentFilter, so count() only counts visible photos. Without
+     * this note, a reader who spots `$this->photos->count()` would conclude
+     * that the counter still lies, which was the case before issue #45.
      */
     #[Groups(['album:read'])]
     public function getPhotoCount(): int

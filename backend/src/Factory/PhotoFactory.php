@@ -35,7 +35,7 @@ final class PhotoFactory extends PersistentObjectFactory
     }
 
     /**
-     * Photo masquée du site public.
+     * Photo hidden from the public site.
      */
     public function hidden(): static
     {

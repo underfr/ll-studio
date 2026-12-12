@@ -31,7 +31,7 @@ final class CategoryFactory extends PersistentObjectFactory
     }
 
     /**
-     * Crée une catégorie dont le slug découle du nom.
+     * Creates a category whose slug derives from its name.
      */
     public function named(string $name): static
     {

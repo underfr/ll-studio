@@ -22,7 +22,7 @@ class UserRepository extends ServiceEntityRepository implements PasswordUpgrader
     }
 
     /**
-     * Réencode le mot de passe si l'algorithme de hachage a évolué.
+     * Rehashes the password when the hashing algorithm has changed.
      */
     public function upgradePassword(PasswordAuthenticatedUserInterface $user, string $newHashedPassword): void
     {

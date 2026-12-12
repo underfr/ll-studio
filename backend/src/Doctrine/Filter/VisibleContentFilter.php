@@ -10,35 +10,34 @@ use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Query\Filter\SQLFilter;
 
 /**
- * Applique la visibilité des photos et des albums à toute requête SQL de l'ORM.
+ * Applies the visibility of photos and albums to every SQL query of the ORM.
  *
- * VisibleContentExtension ne peut contraindre que l'alias racine que le
- * fournisseur d'API Platform lui transmet. Ce filtre agit une couche plus bas,
- * là où Doctrine connaît l'entité cible de chaque fragment de SQL : clause
- * WHERE, jointures ToOne et ManyToMany, et chargement paresseux d'une
- * collection. C'est ce qui ferme les trois fuites de l'issue #45, la collection
- * `photos` imbriquée, la `coverPhoto` exposée sur la collection d'albums, et
- * les compteurs qui dénombraient du contenu masqué.
+ * VisibleContentExtension can only constrain the root alias that the API
+ * Platform provider hands to it. This filter works one layer lower, where
+ * Doctrine knows the target entity of each SQL fragment: WHERE clause,
+ * ToOne and ManyToMany joins, and lazy loading of a collection. That is what
+ * closes the three leaks of issue #45: the nested `photos` collection, the
+ * `coverPhoto` exposed on the album collection, and the counters that
+ * counted hidden content.
  *
- * Conséquence à connaître avant de lire un repository : la visibilité devient
- * une propriété de la connexion et non plus de la requête. Le contenu que rend
- * un findBy() dépend désormais de qui a émis la requête HTTP.
+ * Consequence to keep in mind before reading a repository: visibility
+ * becomes a property of the connection, no longer of the query. What a
+ * findBy() returns now depends on who sent the HTTP request.
  *
- * Deux points de vigilance :
+ * Two points of attention:
  *
- * - Le filtre est déclaré `enabled: false` dans doctrine.yaml et n'est activé
- *   que par VisibleContentFilterListener, donc uniquement en contexte HTTP.
- *   La console, les fixtures et les futures commandes ne le voient jamais.
- * - Il s'applique aussi aux requêtes DQL de mise à jour et de suppression en
- *   masse. Le projet n'en contient aucune aujourd'hui ; une requête de
- *   maintenance écrite plus tard ignorerait silencieusement les lignes
- *   masquées.
+ * - The filter is declared `enabled: false` in doctrine.yaml and is only
+ *   enabled by VisibleContentFilterListener, so only in an HTTP context. The
+ *   console, the fixtures and future commands never see it.
+ * - It also applies to bulk DQL UPDATE and DELETE queries. The project has
+ *   none today; a maintenance query written later would silently skip the
+ *   hidden rows.
  */
 final class VisibleContentFilter extends SQLFilter
 {
     public const string NAME = 'app_visible_content';
 
-    /** Identifiant du compte connecté, absent pour un visiteur anonyme. */
+    /** Identifier of the logged-in account, absent for an anonymous visitor. */
     public const string OWNER_PARAM = 'owner_id';
 
     private const array RESTRICTED = [Photo::class, Album::class];
@@ -50,8 +49,8 @@ final class VisibleContentFilter extends SQLFilter
         }
 
         /*
-         * Les noms de colonnes viennent des métadonnées et non de chaînes en
-         * dur : un changement de naming_strategy ne casserait pas le filtre.
+         * Column names come from the metadata rather than hard-coded strings:
+         * a change of naming_strategy would not break the filter.
          */
         $visible = \sprintf(
             '%s.%s = true',
@@ -64,8 +63,8 @@ final class VisibleContentFilter extends SQLFilter
         }
 
         /*
-         * getParameter rend une valeur déjà échappée par la connexion, elle
-         * peut donc être insérée telle quelle dans le SQL.
+         * getParameter returns a value already quoted by the connection, so
+         * it can be inserted into the SQL as is.
          */
         return \sprintf(
             '(%s OR %s.%s = %s)',

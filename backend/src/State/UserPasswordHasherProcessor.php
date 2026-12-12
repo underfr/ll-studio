@@ -11,11 +11,11 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 /**
- * Hache le mot de passe transmis en clair avant de laisser le processor
- * Doctrine enregistrer l'utilisateur.
+ * Hashes the clear-text password before letting the Doctrine processor
+ * store the user.
  *
- * L'entité expose une propriété non persistée `plainPassword` : c'est elle
- * que reçoit l'API, jamais la colonne `password`.
+ * The entity exposes a non-persisted `plainPassword` property: that is what
+ * the API receives, never the `password` column.
  *
  * @implements ProcessorInterface<User, User>
  */

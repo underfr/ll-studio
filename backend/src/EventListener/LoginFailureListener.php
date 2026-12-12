@@ -12,19 +12,19 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthenticationException;
 
 /**
- * Requalifie un verrouillage pour trop de tentatives en 429.
+ * Turns a lockout for too many attempts into a 429.
  *
- * Lexik répond 401 quelle que soit la cause de l'échec. Un écran de connexion
- * ne pourrait alors distinguer un compte verrouillé d'un mot de passe erroné
- * qu'en analysant le texte du message, ce qui casserait à la première
- * reformulation. Le code de statut porte désormais l'information, et
- * l'en-tête `Retry-After` dit au bout de combien de temps réessayer.
+ * Lexik answers 401 whatever the cause of the failure. A login screen could
+ * then only tell a locked account from a wrong password by parsing the
+ * message text, which would break at the first rewording. The status code
+ * now carries the information, and the `Retry-After` header says how long to
+ * wait before trying again.
  *
- * L'interception passe par l'événement de Lexik et non par une décoration du
- * service `lexik_jwt_authentication.handler.authentication_failure` : le bundle
- * de sécurité n'utilise pas ce service, il en construit une instance anonyme
- * en ligne à partir de sa définition, et toute décoration resterait donc sans
- * effet sur le pare-feu. Vérifié dans le conteneur compilé.
+ * The interception goes through the Lexik event rather than a decoration of
+ * the `lexik_jwt_authentication.handler.authentication_failure` service: the
+ * security bundle does not use that service, it builds an inline anonymous
+ * instance from its definition, so any decoration would have no effect on
+ * the firewall. Checked in the compiled container.
  */
 #[AsEventListener(event: Events::AUTHENTICATION_FAILURE)]
 final readonly class LoginFailureListener
@@ -46,9 +46,9 @@ final readonly class LoginFailureListener
         $response->setStatusCode(Response::HTTP_TOO_MANY_REQUESTS);
 
         /*
-         * Lexik recopie le statut dans le champ « code » du corps au moment de
-         * composer les données. Sans cette recomposition, la réponse
-         * annoncerait 429 en en-tête et 401 dans son corps.
+         * Lexik copies the status into the "code" field of the body when it
+         * builds the data. Without rebuilding it here, the response would
+         * announce 429 in its status line and 401 in its body.
          */
         $response->setMessage($response->getMessage());
 

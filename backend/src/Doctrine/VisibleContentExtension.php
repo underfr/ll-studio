@@ -15,26 +15,26 @@ use App\Security\ContentVisibility;
 use Doctrine\ORM\QueryBuilder;
 
 /**
- * Masque les photos et les albums non publiés aux visiteurs, sur la ressource
- * demandée.
+ * Hides unpublished photos and albums from visitors, on the requested
+ * resource.
  *
- * Le drapeau `visible` ne doit pas seulement retirer un élément de la
- * galerie : sans ce filtre, GET /api/photos/{id} laisserait n'importe qui
- * consulter une photo dépubliée en devinant son identifiant.
+ * The `visible` flag must not merely remove an item from the gallery:
+ * without this extension, GET /api/photos/{id} would let anyone view an
+ * unpublished photo by guessing its identifier.
  *
- * L'administrateur voit tout ; un utilisateur authentifié voit en plus ses
- * propres contenus masqués, ce qui lui permet de les rééditer.
+ * The administrator sees everything; an authenticated user also sees their
+ * own hidden content, so they can edit it again.
  *
- * Cette extension ne peut contraindre QUE l'alias racine que lui transmet le
- * fournisseur d'API Platform. Les relations imbriquées, les jointures et les
- * compteurs sont couverts par VisibleContentFilter, une couche plus bas.
+ * This extension can ONLY constrain the root alias that the API Platform
+ * provider hands to it. Nested relations, joins and counters are covered by
+ * VisibleContentFilter, one layer lower.
  *
- * Les deux coexistent volontairement, et la condition se retrouve donc deux
- * fois sur la racine. La raison n'est pas décorative : cette extension tourne
- * dans le fournisseur, elle est garantie à chaque lecture de l'API, elle
- * échoue fermée. Le filtre, lui, dépend d'un écouteur d'événement : s'il ne
- * tournait pas, il échouerait ouvert. Les garder tous les deux plafonne donc
- * le dégât d'un écouteur cassé au comportement d'avant l'issue #45.
+ * Both deliberately coexist, so the condition appears twice on the root.
+ * This is not decorative: this extension runs inside the provider, it is
+ * guaranteed on every API read, and it fails closed. The filter depends on
+ * an event listener: if the listener did not run, it would fail open.
+ * Keeping both caps the damage of a broken listener at the behaviour from
+ * before issue #45.
  */
 final readonly class VisibleContentExtension implements QueryCollectionExtensionInterface, QueryItemExtensionInterface
 {

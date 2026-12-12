@@ -8,11 +8,11 @@ use Symfony\Component\HttpFoundation\File\File;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 
 /**
- * Laisse passer tel quel un fichier déjà présent dans les données décodées.
+ * Lets a file already present in the decoded data pass through unchanged.
  *
- * Sans lui, le sérialiseur tenterait de reconstruire un objet File à partir
- * de ses propriétés et échouerait : l'instance fournie par la requête est
- * déjà celle qu'attend VichUploader.
+ * Without it, the serializer would try to rebuild a File object from its
+ * properties and fail: the instance provided by the request is already the
+ * one VichUploader expects.
  */
 final class UploadedFileDenormalizer implements DenormalizerInterface
 {
