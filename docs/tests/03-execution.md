@@ -1,189 +1,189 @@
-# Exécution des tests
+# Running the tests
 
-Comment lancer les trois suites, ce qu'il faut préparer, les pièges connus, et le bilan de la première campagne complète. Les cas eux-mêmes sont décrits dans [02-plan-de-tests.md](02-plan-de-tests.md).
+How to run the three suites, what to prepare, the known pitfalls, and the results of each campaign. The cases themselves are described in [02-test-plan.md](02-test-plan.md), the rules they verify in [01-business-rules.md](01-business-rules.md).
 
-## Préparation, une seule fois
+## One-time setup
 
-La pile Docker doit être démarrée. Depuis la racine du dépôt :
+The Docker stack must be running. From the repository root:
 
 ```bash
-sh backend/tests/preparer-environnement.sh
+sh backend/tests/prepare-environment.sh
 ```
 
-Ce script crée la base `llstudio_test` avec le compte `root`, et recopie la phrase secrète JWT dans `backend/.env.test.local`. Il est à relancer si le volume de la base de données est recréé.
+This script creates the `llstudio_test` database with the `root` account, and copies the JWT passphrase into `backend/.env.test.local`. Run it again whenever the database volume is recreated.
 
-Pour les tests de bout en bout, installer une fois le projet `e2e/` sur la machine hôte :
+For the end-to-end tests, install the `e2e/` project once on the host machine:
 
 ```bash
 cd e2e && pnpm install
 ```
 
-## Lancer les suites
+## Running the suites
 
-| Suite | Commande, depuis la racine | Durée |
+| Suite | Command, from the repository root | Duration |
 |---|---|---|
-| PHPUnit, unitaires et fonctionnels | `docker compose -f docker/docker-compose.yml exec php vendor/bin/phpunit` | 45 s environ |
-| PHPUnit avec couverture | `docker compose -f docker/docker-compose.yml exec php php -d pcov.enabled=1 vendor/bin/phpunit --coverage-text` | 50 s environ |
-| Vitest | `docker compose -f docker/docker-compose.yml exec frontend pnpm test` | 3 s environ |
-| Cypress, sans interface | `cd e2e && pnpm test` | 20 s environ |
-| Cypress, avec interface | `cd e2e && pnpm ouvrir` | |
+| PHPUnit, unit and functional | `docker compose -f docker/docker-compose.yml exec php vendor/bin/phpunit` | about 45 s |
+| PHPUnit with coverage | `docker compose -f docker/docker-compose.yml exec php php -d pcov.enabled=1 vendor/bin/phpunit --coverage-text` | about 50 s |
+| Vitest | `docker compose -f docker/docker-compose.yml exec frontend pnpm test` | about 3 s |
+| Cypress, headless | `cd e2e && pnpm test` | about 20 s |
+| Cypress, interactive | `cd e2e && pnpm open` | |
 
-**Attention : `pnpm test` dans `e2e/` recharge les fixtures, ce qui efface la base de développement** (décision D2 du plan), et remet à zéro les compteurs du limiteur de connexion. Le mode avec interface ne fait ni l'un ni l'autre.
+**Warning: `pnpm test` in `e2e/` reloads the fixtures, which erases the development database** (decision D2 of the plan), and resets the counters of the login rate limiter. The interactive mode does neither.
 
-## Pièges connus
+## Known pitfalls
 
-Chacun de ces points a été rencontré pendant l'écriture des tests.
+Each of these situations was met while writing the tests.
 
-| Situation | Explication | Que faire |
+| Situation | Explanation | What to do |
 |---|---|---|
-| PHPUnit refuse de démarrer : « l'environnement résolu est dev » | Garde-fou de `tests/bootstrap.php` : hors environnement de test, les tests effaceraient la base de développement. C'est arrivé une fois. | Lancer PHPUnit avec sa configuration, jamais avec `--no-configuration`. |
-| Une modification de `config/packages/test/` semble ignorée | Le conteneur de test compilé n'a pas été reconstruit. | Supprimer `backend/var/cache/test` puis relancer. |
-| Ajout d'une dépendance au front | `node_modules` est un volume nommé, et pnpm recréerait un magasin dans le dépôt. | Dans le conteneur : `pnpm add -D --store-dir=/pnpm/store <paquet>`. |
-| pnpm 11 refuse de lancer Cypress | pnpm bloque les scripts d'installation non approuvés. | L'approbation de Cypress est versionnée dans `e2e/pnpm-workspace.yaml`, rien à faire. |
-| Deux tests PHPUnit marqués « incomplets » | C'est voulu : ils vérifient la partie établie d'une règle et signalent la partie en attente de décision. | Voir RG-Q-01 et RG-Q-05 ci-dessous. |
-| `pnpm test` répond « vitest: not found » dans le conteneur front | `node_modules` est un volume partagé par les branches : quand le conteneur front est recréé pendant que `main` est extraite, son installation retire les dépendances de test. | Sur la branche `tests`, dans le conteneur : `pnpm install --frozen-lockfile --store-dir=/pnpm/store`. |
-| Après la synchronisation du 16 octobre, Vitest échoue sur tous les fichiers dès le deuxième passage (« Failed to resolve import ./diagnostics/core.js ») | Vitest 5.0.5, obtenu en régénérant le verrouillage, met en cache des transformations dont un chemin devient invalide au passage suivant. | Outils de test épinglés en version exacte (Vitest 5.0.3, happy-dom 20.14.5, @nuxt/test-utils 4.3.3, @vue/test-utils 2.5.1), ce qui empêche aussi une régénération de les faire monter en silence. |
-| Vitest échoue de la même façon après une construction de production lancée dans le conteneur | La construction écrit dans des caches que l'environnement de test réutilise. | Dans le conteneur : `rm -rf node_modules/.cache/vite node_modules/.vitest-cache node_modules/.vite-temp`. |
-| Des tentatives de connexion échouées s'accumulent pendant les tests de bout en bout | `/api/login` verrouille un identifiant après 5 échecs en 15 minutes. CT-E2E-16 en provoque un volontairement à chaque passage. | Rien à faire : la connexion réussie qui suit remet le compteur à zéro. |
+| PHPUnit refuses to start: `Tests aborted: the resolved environment is "dev"` | Safety net in `tests/bootstrap.php`: outside the test environment, the tests would wipe the development database. It happened once. | Run PHPUnit with its configuration, never with `--no-configuration`. |
+| A change in `config/packages/test/` seems to be ignored | The compiled test container has not been rebuilt. | Delete `backend/var/cache/test`, then run again. |
+| Adding a dependency to the front end | `node_modules` is a named volume, and pnpm would create a store inside the repository. | In the container: `pnpm add -D --store-dir=/pnpm/store <package>`. |
+| pnpm 11 refuses to run Cypress | pnpm blocks install scripts that have not been approved. | The approval of Cypress is versioned in `e2e/pnpm-workspace.yaml`, nothing to do. |
+| Two PHPUnit tests marked as incomplete | This is intended: they verify the established part of a rule and flag the part pending decision. | See RG-Q-01 and RG-Q-05 below. |
+| `pnpm test` answers `vitest: not found` in the front-end container | `node_modules` is a volume shared by all branches: when the front-end container is recreated while `main` is checked out, its install removes the test dependencies. | On the `tests` branch, in the container: `pnpm install --frozen-lockfile --store-dir=/pnpm/store`. |
+| After the 16 October synchronization, Vitest fails on every file from the second run onward (`Failed to resolve import ./diagnostics/core.js`) | Vitest 5.0.5, pulled in when the lock file was regenerated, caches transforms in which a path becomes invalid on the next run. | Test tools pinned to exact versions (Vitest 5.0.3, happy-dom 20.14.5, @nuxt/test-utils 4.3.3, @vue/test-utils 2.5.1), which also prevents a regeneration from silently upgrading them. |
+| Vitest fails the same way after a production build run in the container | The build writes into caches that the test environment reuses. | In the container: `rm -rf node_modules/.cache/vite node_modules/.vitest-cache node_modules/.vite-temp`. |
+| Failed login attempts pile up during the end-to-end tests | `/api/login` locks an identifier after 5 failures in 15 minutes. CT-E2E-16 causes one on purpose at each run. | Nothing to do: the successful login that follows resets the counter. |
 
-## Synchronisation du 16 octobre 2026, après #33
+## Synchronization of 16 October 2026, after #33
 
-Synchronisation avec `main` au commit `2e571c3` : correctifs de l'audit d'accessibilité (#33, pull request #73). Fusion sans conflit.
+Synchronization with `main` at commit `2e571c3`: fixes from the accessibility audit (#33, pull request #73). Merge without conflict.
 
-- **Ce qui a changé côté application** : boutons principaux en or profond, or vif réservé aux textes sur photo, voiles des héros et des tuiles renforcés, contour des champs plus marqué, bouton pause sur le bandeau des univers, quelques tailles de texte relevées.
-- **Ce qui a cassé** : rien. Les tests s'appuient sur les rôles, les intitulés et les classes d'accroche (`.bandeau`, `.tuile__categorie`, `champ--erreur`), qui n'ont pas changé, jamais sur des couleurs. Le nouveau bouton pause du bandeau n'entre dans aucun parcours au clavier testé.
-- **Trois passages consécutifs**, chacun identique au tableau ci-dessous.
+- **What changed in the application**: primary buttons in deep gold, bright gold kept for text over photos, stronger overlays on the hero banners and tiles, more visible field borders, a pause button on the category marquee, a few text sizes increased.
+- **What broke**: nothing. The tests rely on roles, accessible names and hook classes (`.marquee`, `.tile__category`, `field--error`, which had French names at the time), which did not change, and never on colors. The new pause button of the marquee is not part of any tested keyboard journey.
+- **Three consecutive runs**, each one identical to the table below.
 
-| Niveau | Tests | Résultat |
+| Level | Tests | Result |
 |---|---|---|
-| PHP, unitaires et fonctionnels | 246 | verts, dont 2 en attente de décision |
-| Unitaires et composants front | 113 | tous verts |
-| Bout en bout | 19 | tous verts |
-| **Total** | **378** | **les 155 cas du plan sont couverts** |
+| PHP, unit and functional | 246 | green, including 2 pending decision |
+| Front-end unit and component | 113 | all green |
+| End-to-end | 19 | all green |
+| **Total** | **378** | **all 155 cases of the plan are covered** |
 
-## Synchronisation du 16 octobre 2026, après #68 et #71
+## Synchronization of 16 October 2026, after #68 and #71
 
-Synchronisation avec `main` aux commits `5d313d2` (site public migré vers daisyUI, #68) puis `74aa78d` (correctif #71). Fusions sans conflit.
+Synchronization with `main` at commits `5d313d2` (public site migrated to daisyUI, #68) then `74aa78d` (fix #71). Merges without conflict.
 
-- **Ce qui a cassé** : 5 tests Vitest sur 113, tous sur des détails de l'ancienne implémentation de la visionneuse et du menu mobile. La visionneuse est devenue un `<dialog>` natif, sans attribut `role` explicite ni verrouillage par `body.style.overflow`, et n'est plus téléportée ; le menu mobile repose sur le `drawer` de daisyUI. Les assertions ont été réécrites sans être assouplies : CT-CF-20 vérifie désormais que tout le site devient inerte, CT-CF-01 et CT-CF-05 que le dialogue est réellement ouvert en modal.
-- **Défaut révélé** : CT-CF-01 a mis au jour une régression de #68. Une visionneuse montée déjà ouverte n'appelait jamais `showModal()` et restait invisible. Corrigée sur `main` par l'issue #71, sans toucher au test.
-- **Défilement** : il est désormais bloqué par la feuille de daisyUI, que l'environnement de Vitest n'applique pas. CT-E2E-03 et CT-E2E-08 le vérifient dans un vrai navigateur. Une mutation qui retire la classe `modal` de la visionneuse est détectée par CT-E2E-08.
-- **Test instable corrigé** : pendant les trois passages, CT-FB-42 a échoué une fois sur 246, sans lien avec daisyUI. La photo masquée du test recevait un titre tiré par Faker, qui pouvait se classer avant « Aurore boréale » et faire échouer le tri par titre. Le titre est maintenant fixé, et le tri vérifie l'ordre complet. Diagnostic confirmé en rejouant la graine fautive (`FOUNDRY_FAKER_SEED=831281`) : l'ancien test échoue, le nouveau passe.
+- **What broke**: 5 Vitest tests out of 113, all on details of the previous implementation of the lightbox and of the mobile menu. The lightbox became a native `<dialog>`, without an explicit `role` attribute or a lock through `body.style.overflow`, and is no longer teleported; the mobile menu relies on the daisyUI `drawer`. The assertions were rewritten without being loosened: CT-CF-20 now checks that the whole site becomes inert, CT-CF-01 and CT-CF-05 that the dialog is really open as a modal.
+- **Defect revealed**: CT-CF-01 uncovered a regression from #68. A lightbox mounted already open never called `showModal()` and stayed invisible. Fixed on `main` through issue #71, without touching the test.
+- **Scrolling**: it is now locked by the daisyUI stylesheet, which the Vitest environment does not apply. CT-E2E-03 and CT-E2E-08 check it in a real browser. A mutation that removes the `modal` class from the lightbox is detected by CT-E2E-08.
+- **Flaky test fixed**: during the three runs, CT-FB-42 failed once out of 246, unrelated to daisyUI. The hidden photo of the test received a title drawn by Faker, which could sort before « Aurore boréale » (a fixture title) and break the sort by title. The title is now fixed, and the test checks the complete sort order. Diagnosis confirmed by replaying the faulty seed (`FOUNDRY_FAKER_SEED=831281`): the old test fails, the new one passes.
 
-| Niveau | Tests | Résultat |
+| Level | Tests | Result |
 |---|---|---|
-| PHP, unitaires et fonctionnels | 246 | verts, dont 2 en attente de décision |
-| Unitaires et composants front | 113 | tous verts |
-| Bout en bout | 19 | tous verts |
-| **Total** | **378** | **les 155 cas du plan sont couverts** |
+| PHP, unit and functional | 246 | green, including 2 pending decision |
+| Front-end unit and component | 113 | all green |
+| End-to-end | 19 | all green |
+| **Total** | **378** | **all 155 cases of the plan are covered** |
 
-## Synchronisation du 16 octobre 2026, après #67
+## Synchronization of 16 October 2026, after #67
 
-Synchronisation avec `main` au commit `951fc79` : socle Tailwind CSS et daisyUI, back-office migré (#67).
+Synchronization with `main` at commit `951fc79`: Tailwind CSS and daisyUI foundation, back office migrated (#67).
 
-- **Verrouillage** : en conflit, comme prévu par le plan. Version de `main` reprise, dépendances de test réinstallées dans le conteneur, puis outils de test épinglés (voir les pièges).
-- **Ce qui a cassé** : 4 tests Vitest sur 110, parce que deux blocs du site public ont été renommés pour ne plus porter un nom de composant daisyUI : `.hero` devient `.ouverture` (CT-CF-34), `.menu__*` devient `.menu-mobile__*` (CT-CF-20). Sélecteurs mis à jour, assertions inchangées. Les tests du gabarit, de la connexion et du champ sont passés sans modification grâce aux classes d'accroche conservées.
-- **Ajouts** : CT-CF-56 et CT-E2E-19 pour le panneau de navigation mobile du back-office (RG-ADM-12), qui remplace la bande défilante.
-- **Mutations** : un focus donné avant que daisyUI ait rendu le panneau visible n'est détecté que par CT-E2E-19, ce qui justifie ce test dans un vrai navigateur ; un contenu jamais rendu inerte est détecté par CT-CF-56.
-- **Limiteur de connexion** : au troisième passage consécutif, les parcours qui se connectent ont échoué en 429. Les campagnes du jour, mutations comprises, avaient dépassé le seuil de tentatives depuis la même adresse : c'est RG-AUTH-06 qui fonctionne. Les tests ne doivent pas dépendre de ce qui a tourné avant eux : la configuration Cypress vide désormais le cache du limiteur avant chaque campagne, comme les tests PHP le font avant chaque test. Depuis, neuf passages consécutifs sont verts. Un échec isolé, survenu juste après ce correctif, n'a pas été diagnostiqué faute d'avoir conservé sa sortie, et ne s'est pas reproduit.
+- **Lock file**: in conflict, as foreseen by the plan. The `main` version was taken, the test dependencies reinstalled in the container, then the test tools pinned (see the pitfalls).
+- **What broke**: 4 Vitest tests out of 110, because two blocks of the public site were renamed so that they no longer carry the name of a daisyUI component: `.hero` became `.ouverture` (today `.hero-banner`, CT-CF-34), and `.menu__*` became `.menu-mobile__*` (today `.mobile-menu__*`, CT-CF-20). Selectors updated, assertions unchanged. The layout, login and field tests passed without changes thanks to the hook classes that were kept.
+- **Additions**: CT-CF-56 and CT-E2E-19 for the mobile navigation panel of the back office (RG-ADM-12), which replaces the horizontally scrolling bar.
+- **Mutations**: focus given before daisyUI has made the panel visible is only detected by CT-E2E-19, which justifies this test in a real browser; content that is never made inert is detected by CT-CF-56.
+- **Login rate limiter**: on the third consecutive run, the journeys that sign in failed with a 429. The campaigns of the day, mutations included, had exceeded the attempt threshold from the same address: this is RG-AUTH-06 doing its job. Tests must not depend on what ran before them: the Cypress configuration now clears the rate limiter cache before each campaign, as the PHP tests do before each test. Since then, nine consecutive runs have been green. One isolated failure, just after this fix, could not be diagnosed because its output was not kept, and it has not happened again.
 
-| Niveau | Tests | Résultat |
+| Level | Tests | Result |
 |---|---|---|
-| PHP, unitaires et fonctionnels | 246 | verts, dont 2 en attente de décision |
-| Unitaires et composants front | 113 | tous verts |
-| Bout en bout | 19 | tous verts |
-| **Total** | **378** | **les 155 cas du plan sont couverts** |
+| PHP, unit and functional | 246 | green, including 2 pending decision |
+| Front-end unit and component | 113 | all green |
+| End-to-end | 19 | all green |
+| **Total** | **378** | **all 155 cases of the plan are covered** |
 
-## Bilan de la campagne du 16 octobre 2026
+## Results of the 16 October 2026 campaign
 
-Branche `tests`, après synchronisation avec `main` au commit `c484590`, qui livre l'itération 7 : commande de création de l'administrateur (#47), gabarit d'administration (#26), session par cookie avec `/api/me` et déconnexion (#62), écran de connexion et garde (#25).
+Branch `tests`, after synchronization with `main` at commit `c484590`, which delivers iteration 7: administrator creation command (#47), admin layout (#26), cookie-based session with `/api/me` and logout (#62), login screen and route guard (#25).
 
-| Niveau | Tests | Résultat |
+| Level | Tests | Result |
 |---|---|---|
-| Unitaires PHP | 34 | tous verts |
-| Fonctionnels API | 212 | verts, dont 2 en attente de décision |
-| Unitaires et composants front | 110 | tous verts |
-| Bout en bout | 18 | tous verts |
-| **Total** | **374** | **les 153 cas du plan sont couverts** |
+| PHP unit | 34 | all green |
+| API functional | 212 | green, including 2 pending decision |
+| Front-end unit and component | 110 | all green |
+| End-to-end | 18 | all green |
+| **Total** | **374** | **all 153 cases of the plan are covered** |
 
-Le contrôle de traçabilité par script confirme que chaque cas du plan a son test, qu'aucun test ne porte un identifiant absent du plan, et que les 127 règles établies sont vérifiées par au moins un cas. Chaque suite a été exécutée trois fois de suite avec le même résultat.
+The scripted traceability check confirmed that every case of the plan has its test, that no test carries an id absent from the plan, and that the 127 established rules are verified by at least one case. Each suite was run three times in a row with the same result.
 
-### Ce que la synchronisation a cassé
+### What the synchronization broke
 
-Avant tout ajout, la synchronisation seule a fait échouer **deux tests sur 305** : CT-FB-11 et CT-FB-16 lisaient le jeton de rafraîchissement dans le corps de `/api/login`. Ce n'est pas un défaut de l'application mais **un changement de contrat décidé** le 16 octobre (#62) : le jeton passe dans un cookie `HttpOnly`. Conformément à la règle du plan, la règle a été révisée d'abord (RG-AUTH-01, RG-AUTH-03, nouvelle RG-AUTH-11), puis les deux tests réécrits pour vérifier le cookie. Ils n'ont pas été assouplis : CT-FB-16 vérifie toujours l'usage unique, désormais par le cookie.
+Before any addition, the synchronization alone made **two tests out of 305** fail: CT-FB-11 and CT-FB-16 read the refresh token from the body of `/api/login`. This is not an application defect but **a deliberate contract change** decided on 16 October (#62): the token moves into an `HttpOnly` cookie. In line with the rule of the plan, the rule was revised first (RG-AUTH-01, RG-AUTH-03, new RG-AUTH-11), then the two tests were rewritten to check the cookie. They were not loosened: CT-FB-16 still checks single use, now through the cookie.
 
-Les 59 tests Vitest et les 15 parcours Cypress existants sont passés sans modification.
+The 59 existing Vitest tests and the 15 existing Cypress journeys passed without changes.
 
-### Ajouts
+### Additions
 
-| Lot | Cas |
+| Batch | Cases |
 |---|---|
-| Session côté API : cookie, déconnexion, `/api/me`, CORS, documentation | CT-UB-15, CT-FB-26 à CT-FB-29, CT-FB-92, une ligne de plus dans la matrice CT-FB-21 |
-| Commande `app:creer-admin` | CT-FB-85 à CT-FB-87 |
-| Session côté front : retour après connexion, jeton en mémoire, 401 rejouée, rafraîchissement unique, déconnexion | CT-UF-09 à CT-UF-15 |
-| Navigation et garde du back-office | CT-UF-16, CT-UF-17 |
-| Champ de formulaire, écran de connexion, gabarit | CT-CF-50 à CT-CF-55 |
-| Parcours du back-office | CT-E2E-16 à CT-E2E-18 |
+| API session: cookie, logout, `/api/me`, CORS, documentation | CT-UB-15, CT-FB-26 to CT-FB-29, CT-FB-92, one more row in the CT-FB-21 matrix |
+| `app:create-admin` command (named `app:creer-admin` at the time) | CT-FB-85 to CT-FB-87 |
+| Front-end session: return after login, in-memory token, replayed 401, single refresh, logout | CT-UF-09 to CT-UF-15 |
+| Back office navigation and route guard | CT-UF-16, CT-UF-17 |
+| Form field, login screen, layout | CT-CF-50 to CT-CF-55 |
+| Back office journeys | CT-E2E-16 to CT-E2E-18 |
 
-### Couverture du code PHP
+### PHP code coverage
 
-Les trois classes ajoutées par l'itération, `CreerAdminCommand`, `CurrentUserProvider` et `DeconnexionOpenApiFactory`, sont couvertes à 100 %. L'ensemble de `src/` hors fixtures et noyau passe de 86,8 % à **88,5 %** ; l'ensemble de `src/`, fixtures comprises, de 58,1 % à 61,8 %.
+The three classes added by the iteration, `CreateAdminCommand`, `CurrentUserProvider` and `LogoutOpenApiFactory` (the first and the last had French names at the time), are 100% covered. Coverage of `src/` without the fixtures and the kernel goes from 86.8% to **88.5%**; coverage of the whole of `src/`, fixtures included, from 58.1% to 61.8%.
 
-### Vérification par mutation
+### Mutation testing
 
-Quatre défauts introduits temporairement dans le code applicatif, sans être commités, puis retirés :
+Four defects were introduced temporarily into the application code, never committed, then removed:
 
-| Défaut introduit | Détecté par |
+| Defect introduced | Detected by |
 |---|---|
-| Le cookie du jeton de rafraîchissement n'est plus `HttpOnly` | CT-FB-26 |
-| Chaque requête expirée lance son propre rafraîchissement | CT-UF-13 |
-| Le paramètre de retour accepte n'importe quel chemin | CT-UF-09, CT-UF-17, CT-CF-53 (8 tests) |
-| La garde ne vérifie plus le rôle `ROLE_ADMIN` | CT-UF-17 |
+| The refresh token cookie is no longer `HttpOnly` | CT-FB-26 |
+| Each expired request starts its own refresh | CT-UF-13 |
+| The return parameter accepts any path | CT-UF-09, CT-UF-17, CT-CF-53 (8 tests) |
+| The route guard no longer checks the `ROLE_ADMIN` role | CT-UF-17 |
 
-## Bilan de la campagne du 8 octobre 2026
+## Results of the 8 October 2026 campaign
 
-Branche `tests`, après synchronisation avec `main` au commit `4e21828`.
+Branch `tests`, after synchronization with `main` at commit `4e21828`.
 
-| Niveau | Tests | Résultat |
+| Level | Tests | Result |
 |---|---|---|
-| Unitaires PHP | 32 | tous verts |
-| Fonctionnels API | 199 | verts, dont 2 en attente de décision |
-| Unitaires et composants front | 59 | tous verts |
-| Bout en bout | 15 | tous verts |
-| **Total** | **305** | **les 126 cas du plan sont couverts** |
+| PHP unit | 32 | all green |
+| API functional | 199 | green, including 2 pending decision |
+| Front-end unit and component | 59 | all green |
+| End-to-end | 15 | all green |
+| **Total** | **305** | **all 126 cases of the plan are covered** |
 
-Chaque suite a été exécutée trois fois de suite avec le même résultat, comme l'exige le plan pour clore une phase. La suite PHP l'a aussi été avec les deux graines Faker qui la faisaient échouer avant correction.
+Each suite was run three times in a row with the same result, as the plan requires to close a phase. The PHP suite was also run with the two Faker seeds that made it fail before the fix.
 
-### Couverture du code PHP
+### PHP code coverage
 
-| Périmètre | Lignes couvertes |
+| Scope | Lines covered |
 |---|---|
-| `src/Security/`, `src/Doctrine/`, `src/EventListener/`, `src/State/` | 100 % |
-| `src/Serializer/` | 96 % |
-| `src/Entity/` | 77 % |
-| Ensemble de `src/` hors fixtures de développement et noyau | 86,8 % |
-| Ensemble de `src/` | 58,1 % |
+| `src/Security/`, `src/Doctrine/`, `src/EventListener/`, `src/State/` | 100% |
+| `src/Serializer/` | 96% |
+| `src/Entity/` | 77% |
+| `src/` without the development fixtures and the kernel | 86.8% |
+| The whole of `src/` | 58.1% |
 
-Le dernier chiffre est tiré vers le bas par `AppFixtures.php`, 175 instructions que les tests n'exécutent jamais par choix : chaque test construit ses propres données.
+The last figure is pulled down by `AppFixtures.php`, 175 statements that the tests never run, by design: each test builds its own data.
 
-### Vérification par mutation
+### Mutation testing
 
-Pour s'assurer que les tests détectent réellement une régression, cinq défauts ont été introduits temporairement dans le code applicatif, sans être commités, puis retirés. Celui de la page d'erreur a été essayé contre les deux suites :
+To make sure that the tests really detect a regression, five defects were introduced temporarily into the application code, never committed, then removed. The error page defect was tried against both suites:
 
-| Défaut introduit | Détecté par |
+| Defect introduced | Detected by |
 |---|---|
-| La galerie ne repart plus de la première tranche au changement de filtre | CT-CF-31 |
-| La page d'erreur affiche le message technique de Nuxt | CT-CF-41, CT-E2E-13 |
-| La visionneuse ne rend plus le focus | CT-CF-05 |
-| La navigation de la visionneuse ne boucle plus | CT-CF-02 |
-| `robots.txt` n'exclut plus `/admin` | CT-E2E-15 |
+| The gallery no longer starts again from the first batch when the filter changes | CT-CF-31 |
+| The error page shows the technical message of Nuxt | CT-CF-41, CT-E2E-13 |
+| The lightbox no longer returns focus | CT-CF-05 |
+| The lightbox navigation no longer wraps around | CT-CF-02 |
+| `robots.txt` no longer excludes `/admin` | CT-E2E-15 |
 
-### Ce que les tests ont révélé
+### What the tests revealed
 
-| Constat | Suite donnée |
+| Finding | Follow-up |
 |---|---|
-| Supprimer une catégorie encore utilisée renvoie une **500** (RG-Q-01) | En attente de décision. |
-| `Accept: application/json` renvoie **406**, contrairement à ce qu'annonce la documentation de l'API (RG-Q-05) | En attente de décision. |
-| `Photo.php` importait les attributs VichUploader depuis un espace de noms déprécié | Corrigé sur `main`, issue #59. |
-| Les tests PHP démarraient le noyau en environnement de développement | Corrigé dans `phpunit.dist.xml`, garde-fou ajouté. |
-| Des noms de catégorie en double faisaient échouer la suite PHP de façon intermittente | Générateur Faker partagé en environnement de test. |
+| Deleting a category that is still in use returns a **500** (RG-Q-01) | Pending decision. |
+| `Accept: application/json` returns **406**, contrary to what the API documentation announces (RG-Q-05) | Pending decision. |
+| `Photo.php` imported the VichUploader attributes from a deprecated namespace | Fixed on `main`, issue #59. |
+| The PHP tests booted the kernel in the development environment | Fixed in `phpunit.dist.xml`, safety net added. |
+| Duplicate category names made the PHP suite fail intermittently | Faker generator shared across the test environment. |
