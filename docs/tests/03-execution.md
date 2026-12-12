@@ -1,6 +1,6 @@
 # Running the tests
 
-How to run the three suites, what to prepare, the known pitfalls, and the results of each campaign. The cases themselves are described in [02-test-plan.md](02-test-plan.md), the rules they verify in [01-business-rules.md](01-business-rules.md).
+How to run the three suites, what to prepare, the known pitfalls, how to check traceability, and the results of each campaign. The cases themselves are described in [02-test-plan.md](02-test-plan.md), the rules they verify in [01-business-rules.md](01-business-rules.md).
 
 ## One-time setup
 
@@ -27,8 +27,45 @@ cd e2e && pnpm install
 | Vitest | `docker compose -f docker/docker-compose.yml exec frontend pnpm test` | about 3 s |
 | Cypress, headless | `cd e2e && pnpm test` | about 20 s |
 | Cypress, interactive | `cd e2e && pnpm open` | |
+| Traceability check | `node docs/tests/check-traceability.mjs` | under 1 s |
 
 **Warning: `pnpm test` in `e2e/` reloads the fixtures, which erases the development database** (decision D2 of the plan), and resets the counters of the login rate limiter. The interactive mode does neither.
+
+## Traceability check
+
+`docs/tests/check-traceability.mjs` checks the links between the rules, the plan and the tests. It needs Node 20 or later, has no dependencies and does not need the Docker stack. From the repository root:
+
+```bash
+node docs/tests/check-traceability.mjs
+```
+
+What it reads:
+
+- **the rules** of [01-business-rules.md](01-business-rules.md): every `RG-` id in the ID column (or first column) of a table, or at the start of a heading, like RG-DRT-01 for the permission matrix. Rules in the "Points pending decision" section, the `RG-Q-*` ids, are pending; all the others are established;
+- **the cases** of [02-test-plan.md](02-test-plan.md): every row whose ID column holds a `CT-` id, in a table that has a **Rules** column, and the `RG-` ids of that column. The other tables of the plan (order of work, report template) only mention cases and are ignored;
+- **the tests**: `backend/tests/**/*.php`, `frontend/tests/**/*.ts` and `e2e/cypress/**/*.ts`, searched for `CT-<level>-<number>` ids. A range in a title, such as `CT-FB-80 to 83`, counts for each case it contains. An id that only appears in a comment does not count as a test, but it is still checked against the plan. File names play no part: only the ids written inside the files count.
+
+It prints a summary (rules, established rules, cases, case ids found in the tests), then the list of each kind of problem, and exits with code 1 if:
+
+- a case of the plan has no test;
+- a test carries a case id that is absent from the plan;
+- an established rule is verified by no case;
+- a case refers to no rule, or to a rule that does not exist;
+- a rule or a case id is defined twice.
+
+Output on 12 December 2026:
+
+```text
+Traceability check
+
+Rules:             141 (129 established, 12 pending decision)
+Cases:             155 (2 linked to a pending decision: CT-FB-63, CT-FB-91)
+Ids in the tests:  155 distinct case ids in 53 files
+
+OK: every case has a test, every test id is in the plan, every established rule is verified by a case.
+```
+
+The campaigns below report 127 established rules on 16 October. The script counts 129 today: RG-ADM-12 was added afterwards (#67), and RG-DRT-01, the permission matrix, is defined by a heading rather than by a table row, so the count made at the time left it out.
 
 ## Known pitfalls
 
@@ -106,7 +143,7 @@ Branch `tests`, after synchronization with `main` at commit `c484590`, which del
 | End-to-end | 18 | all green |
 | **Total** | **374** | **all 153 cases of the plan are covered** |
 
-The scripted traceability check confirmed that every case of the plan has its test, that no test carries an id absent from the plan, and that the 127 established rules are verified by at least one case. Each suite was run three times in a row with the same result.
+The scripted traceability check confirmed that every case of the plan has its test, that no test carries an id absent from the plan, and that the 127 established rules are verified by at least one case. That script was not committed at the time; its committed successor is `docs/tests/check-traceability.mjs`, described above. Each suite was run three times in a row with the same result.
 
 ### What the synchronization broke
 

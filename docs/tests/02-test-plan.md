@@ -107,7 +107,7 @@ Writing rules specific to Cypress:
 ## 6. Writing conventions
 
 - **Identifiers**: `CT-<level>-<number>` (CT is the French abbreviation for test case). Levels: `UB` back-end unit, `FB` API functional, `UF` front-end unit, `CF` front-end component, `E2E` end-to-end.
-- **Traceability**: each test carries its case id in its title, for example `CT-FB-03 · an anonymous visitor does not see the hidden photo of an album`. In PHP through the `#[TestDox]` attribute, in Vitest and Cypress in `describe` and `it`. A test that covers several consecutive cases names the range, for example `CT-FB-80 to 83`.
+- **Traceability**: each test carries its case id in its title, for example `CT-FB-03 · an anonymous visitor does not see the hidden photo of an album`. In PHP through the `#[TestDox]` attribute, in Vitest and Cypress in `describe` and `it`. A test that covers several consecutive cases names the range, for example `CT-FB-80 to 83`. The `docs/tests/check-traceability.mjs` script checks these links (see [03-execution.md](03-execution.md)).
 - **One test, one behavior.** The title describes the expected behavior, in English.
 - **Tree**:
 
@@ -361,7 +361,7 @@ On the reference data set described in section 5, after the fixtures have been r
 
 - all P0 cases of the phase pass;
 - no flaky test: three consecutive runs give the same result;
-- every established rule in scope is verified by at least one case;
+- every established rule in scope is verified by at least one case (checked by `docs/tests/check-traceability.mjs`);
 - the cases linked to a point pending decision are marked as pending, with their `RG-Q` id.
 
 **When a test fails on an established rule**, it is an application defect: an issue is opened and the fix is made on `main`. It is not fixed on `tests`, and the test is not loosened.
