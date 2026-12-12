@@ -1,29 +1,29 @@
-/** Navigation publique, règles RG-NAV. */
+/** Public navigation, business rules RG-NAV. */
 describe('Navigation', () => {
-    it('CT-E2E-02 · chaque rubrique de l\'en-tête mène à sa page et y devient active', () => {
-        const rubriques: Array<[string, string]> = [
-            ['Galerie', '/galerie'],
+    it('CT-E2E-02 · each section of the header leads to its page and becomes active there', () => {
+        const sections: Array<[string, string]> = [
+            ['Galerie', '/gallery'],
             ['Albums', '/albums'],
             ['Contact', '/contact'],
             ['Accueil', '/'],
         ]
 
-        cy.visiter('/')
+        cy.visitHydrated('/')
 
-        for (const [rubrique, chemin] of rubriques) {
+        for (const [section, path] of sections) {
             cy.findByRole('navigation', { name: 'Navigation principale' }).within(() => {
-                cy.findByRole('link', { name: rubrique }).click()
+                cy.findByRole('link', { name: section }).click()
             })
-            cy.location('pathname').should('eq', chemin)
+            cy.location('pathname').should('eq', path)
             cy.findByRole('navigation', { name: 'Navigation principale' }).within(() => {
-                cy.findByRole('link', { name: rubrique }).should('have.attr', 'aria-current', 'page')
+                cy.findByRole('link', { name: section }).should('have.attr', 'aria-current', 'page')
             })
         }
     })
 
-    it('CT-E2E-03 · sur mobile, le menu mène à une rubrique et se ferme au clavier en rendant le focus', () => {
+    it('CT-E2E-03 · on mobile, the menu leads to a section and closes with the keyboard, giving the focus back', () => {
         cy.viewport(375, 812)
-        cy.visiter('/')
+        cy.visitHydrated('/')
 
         cy.findByRole('button', { name: 'Ouvrir le menu' }).click()
         cy.findByRole('dialog', { name: 'Menu de navigation' }).within(() => {
@@ -34,8 +34,8 @@ describe('Navigation', () => {
 
         cy.findByRole('button', { name: 'Ouvrir le menu' }).click()
         cy.findByRole('dialog', { name: 'Menu de navigation' }).should('exist')
-        // La page ne défile pas pendant l'ouverture : depuis #68, c'est la
-        // feuille de daisyUI qui le fait, d'où une vérification ici.
+        // The page does not scroll while the menu is open: since #68, the
+        // daisyUI stylesheet does it, hence a check here.
         cy.get('html').should('have.css', 'overflow', 'hidden')
         cy.realPress('Escape')
         cy.findByRole('dialog', { name: 'Menu de navigation' }).should('not.exist')
@@ -43,14 +43,14 @@ describe('Navigation', () => {
         cy.get('html').should('not.have.css', 'overflow', 'hidden')
     })
 
-    it('CT-E2E-04 · le premier arrêt du clavier est le lien d\'évitement, qui mène au contenu', () => {
-        cy.visiter('/')
+    it('CT-E2E-04 · the first keyboard stop is the skip link, which leads to the content', () => {
+        cy.visitHydrated('/')
         cy.document().then(document => (document.activeElement as HTMLElement | null)?.blur())
 
         cy.realPress('Tab')
         cy.focused().should('have.text', 'Aller au contenu').and('be.visible')
 
         cy.realPress('Enter')
-        cy.focused().should('have.attr', 'id', 'contenu')
+        cy.focused().should('have.attr', 'id', 'main-content')
     })
 })
