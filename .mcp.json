@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "ll-studio-photos": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["photo-mcp/dist/index.js"]
+    }
+  }
+}

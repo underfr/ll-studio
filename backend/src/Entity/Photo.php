@@ -18,8 +18,8 @@ use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use ApiPlatform\OpenApi\Model\RequestBody;
-use App\State\PhotoUploadProcessor;
 use App\Repository\PhotoRepository;
+use App\State\PhotoUploadProcessor;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
@@ -40,8 +40,8 @@ use Vich\UploaderBundle\Mapping\Attribute as Vich;
             openapi: new OpenApiOperation(
                 summary: 'List photos',
                 description: "Paginated collection (24 items by default), sorted from newest to oldest.\n\n"
-                    ."Available filters: `category.slug`, `albums.slug`, `visible`, `createdAt[after]`/`createdAt[before]`, "
-                    ."case-insensitive search on `title` and `description`, sorting with `order[createdAt]` or `order[title]`.",
+                    .'Available filters: `category.slug`, `albums.slug`, `visible`, `createdAt[after]`/`createdAt[before]`, '
+                    .'case-insensitive search on `title` and `description`, sorting with `order[createdAt]` or `order[title]`.',
             ),
         ),
         new Get(

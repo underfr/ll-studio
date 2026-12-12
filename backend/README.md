@@ -120,6 +120,20 @@ docker compose -f docker/docker-compose.yml exec php php bin/console <command>
 
 To open a shell in the container: `docker compose -f docker/docker-compose.yml exec php sh`. Composer runs there too: `composer require <package>`.
 
+### Quality checks
+
+Composer scripts, in the same container (`docker compose -f docker/docker-compose.yml exec php composer <script>`). The CI job "Back-end (lint)" runs the same checks on every push.
+
+| Script | Purpose |
+|---|---|
+| `composer cs-check` | coding standard with PHP CS Fixer (`.php-cs-fixer.dist.php`: Symfony rule set, strict types in every file); lists the files to fix with their diff, changes nothing |
+| `composer cs-fix` | fixes the coding standard in place |
+| `composer phpstan` | static analysis of `src/` at level 6 (`phpstan.dist.neon`), with no baseline; on a fresh checkout, run `php bin/console cache:warmup` first |
+| `composer audit` | security advisories of the locked dependencies |
+| `composer back-end-audit` | the three checks in a row: advisories, coding standard, PHPStan |
+
+The results of the last audit are in [docs/back-end-audit.md](../docs/back-end-audit.md).
+
 The tests (`vendor/bin/phpunit`) live on the `tests` branch; see the [root README](../README.md#tests).
 
 ## Environment variables
@@ -144,6 +158,7 @@ No secret is versioned: `.env.example` only holds empty placeholders, and the en
 ## Conventions
 
 - `declare(strict_types=1)`, typed properties and return types everywhere. Services, factories and fixtures are `final` (and `readonly` when they hold no state); entities and repositories are not, since Doctrine extends them.
+- Formatting follows the Symfony rule set of PHP CS Fixer: run `composer cs-fix` before committing, the CI fails on any difference. New code must pass PHPStan level 6 without a baseline.
 - English for code, comments and PHPDoc; French for every message a user can read (validation messages, errors, command output).
 - PHPDoc on every class and every public or protected method, with precise array types (`array<string, mixed>`, `list<string>`) and `@throws` when an exception leaves the method. Comments explain why, not what.
 - One migration per schema change, never edited once merged. A rename is written by hand (see `Version20261212120000`) so that data is kept.

@@ -7,18 +7,13 @@
 # dev environment (the entrypoint already runs cache:clear through Composer);
 # on a fresh checkout, run `php bin/console cache:warmup` first.
 #
-# Level 6 is the minimum set by #48. The 4 errors the existing code raises at
-# this level are frozen in phpstan-baseline.neon, so that new code is held to
-# the level while those fixes wait (see docs/back-end-audit.md). When one of
-# them is fixed, PHPStan reports the baseline entry as unmatched: regenerate it
-# with `vendor/bin/phpstan analyse --generate-baseline phpstan-baseline.neon`.
+# Level 6 is the minimum set by #48. The code passes it without a baseline.
 
 includes:
     - vendor/phpstan/phpstan-symfony/extension.neon
     - vendor/phpstan/phpstan-symfony/rules.neon
     - vendor/phpstan/phpstan-doctrine/extension.neon
     - vendor/phpstan/phpstan-doctrine/rules.neon
-    - phpstan-baseline.neon
 
 parameters:
     level: 6
@@ -27,3 +22,10 @@ parameters:
     tmpDir: var/cache/phpstan
     symfony:
         containerXmlPath: var/cache/dev/App_KernelDevDebugContainer.xml
+    doctrine:
+        # A required relation (Photo::$category, Album::$category) is nullable
+        # in PHP on purpose: a request without a category must reach the
+        # validator, which answers 422 with a French message (Assert\NotNull),
+        # instead of failing on a type error before validation. The database
+        # column stays NOT NULL.
+        allowNullablePropertyForRequiredField: true

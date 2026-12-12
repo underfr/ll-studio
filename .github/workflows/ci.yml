@@ -101,6 +101,9 @@ jobs:
       - name: Lint the YAML configuration
         run: php bin/console lint:yaml config --parse-tags
 
+      - name: Coding standard (PHP CS Fixer)
+        run: vendor/bin/php-cs-fixer fix --dry-run --diff --show-progress=none
+
       - name: Static analysis (PHPStan)
         if: hashFiles('backend/phpstan.dist.neon') != ''
         run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G --error-format=github
@@ -124,10 +127,50 @@ jobs:
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
 
+      # The install runs nuxt prepare, which writes the ESLint configuration
+      # and the TypeScript projects into .nuxt.
       - name: Install the dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Lint and formatting (ESLint)
+        run: pnpm lint
+
+      - name: Type check (vue-tsc)
+        run: pnpm typecheck
+
       - name: Build for production
+        run: pnpm build
+
+  photo-mcp:
+    name: Photo MCP server (types, tests, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: photo-mcp
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: photo-mcp/pnpm-lock.yaml
+
+      - name: Install the dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check the types
+        run: pnpm typecheck
+
+      # The tests write their photos with sharp and fake the API: no service needed.
+      - name: Run the tests
+        run: pnpm test
+
+      - name: Build
         run: pnpm build
 
   audit:
@@ -162,6 +205,11 @@ jobs:
       - name: Audit the JavaScript dependencies
         if: ${{ !cancelled() }}
         working-directory: frontend
+        run: pnpm audit --audit-level=high
+
+      - name: Audit the dependencies of the photo MCP server
+        if: ${{ !cancelled() }}
+        working-directory: photo-mcp
         run: pnpm audit --audit-level=high
 
   phpunit:

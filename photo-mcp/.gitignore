@@ -1,0 +1,9 @@
+# Dependencies and build output
+/node_modules/
+/dist/
+
+# Local configuration: photo folders, data folder and the admin credentials
+/.env
+
+# Data written by the tests
+/tests/.tmp/
