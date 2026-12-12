@@ -1,21 +1,36 @@
-# Le contexte de build est la racine du dépôt : on n'y envoie que le
-# strict nécessaire pour garder les builds rapides et reproductibles.
+# The build context is the repository root: only send what the images need,
+# to keep the builds fast and reproducible, and never a secret or a local
+# file of a workstation.
 .git
 .gitignore
+.github
+.claude
 .idea
 .vscode
 **/.DS_Store
 README.md
+docs
+e2e
 
+# Settings and secrets of the stacks
 docker/.env
+docker/.env.prod
 
+# Back-end: dependencies, cache and files created on a workstation. The JWT
+# keys and the uploaded photos of a development machine must never end up
+# in a production image.
 backend/var
 backend/vendor
+backend/.env
 backend/.env.local
 backend/.env.*.local
+backend/.phpunit.cache
+backend/config/jwt/*.pem
 backend/public/bundles
 backend/public/assets
+backend/public/uploads
 
+# Front-end: dependencies and build output
 frontend/node_modules
 frontend/.nuxt
 frontend/.pnpm-store
