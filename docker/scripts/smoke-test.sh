@@ -23,7 +23,23 @@ trap 'rm -rf "$work"' EXIT
 failures=0
 
 pass() { echo "ok    $1"; }
-fail() { echo "FAIL  $1" >&2; failures=$((failures + 1)); }
+fail() {
+    echo "FAIL  $1" >&2
+    failures=$((failures + 1))
+    # On GitHub Actions, also as an annotation, readable without the log.
+    if [ "${GITHUB_ACTIONS:-}" = true ]; then
+        echo "::error title=Smoke test::$1"
+    fi
+}
+
+# On GitHub Actions, shows a saved response as an annotation when a check failed.
+annotate_response() {
+    if [ "${GITHUB_ACTIONS:-}" = true ] && [ "$failures" -gt 0 ]; then
+        content=$( (cat "$work/$1.headers"; head -c 600 "$work/$1.body") | tr -d '\r' \
+            | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }')
+        echo "::warning title=Response $1::$content"
+    fi
+}
 
 # request <name> <url> [curl options...]: saves the headers and the body, and
 # prints the status code.
@@ -44,8 +60,8 @@ header_matches() { grep -i "^$2:" "$work/$1.headers" | grep -qiE "$3"; }
 
 # --- Plain HTTP is redirected to HTTPS ---------------------------------------
 for host in "$domain" "api.$domain"; do
-    code=$(request redirect "http://$host/")
-    if echo "$code" | grep -qE '^30[178]$' && header_matches redirect location "^location: https://$host/"; then
+    code=$(request "redirect-$host" "http://$host/")
+    if echo "$code" | grep -qE '^30[178]$' && header_matches "redirect-$host" location "^location: https://$host/"; then
         pass "http://$host/ redirects to HTTPS ($code)"
     else
         fail "http://$host/ should redirect to HTTPS, got $code"
@@ -99,6 +115,9 @@ has_header foreign access-control-allow-origin \
 
 # -------------------------------------------------------------------------------
 if [ "$failures" -gt 0 ]; then
+    for name in "redirect-$domain" site entrypoint photos preflight; do
+        annotate_response "$name"
+    done
     echo "$failures check(s) failed." >&2
     exit 1
 fi

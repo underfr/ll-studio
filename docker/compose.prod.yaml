@@ -32,7 +32,7 @@ services:
   # Reverse proxy, TLS termination and security headers
   traefik:
     <<: *defaults
-    image: traefik:v3.6
+    image: traefik:v3.8
     command:
       - --global.checkNewVersion=false
       - --global.sendAnonymousUsage=false

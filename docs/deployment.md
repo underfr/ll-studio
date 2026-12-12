@@ -33,7 +33,7 @@ flowchart LR
 
 | Container | Image | Role | Data |
 |---|---|---|---|
-| `traefik` | `traefik:v3.6` | Only container that publishes ports (80, 443). Obtains and renews the Let's Encrypt certificates, redirects HTTP to HTTPS, routes by host name, adds the security headers. | volume `letsencrypt` |
+| `traefik` | `traefik:v3.8` | Only container that publishes ports (80, 443). Obtains and renews the Let's Encrypt certificates, redirects HTTP to HTTPS, routes by host name, adds the security headers. | volume `letsencrypt` |
 | `frontend` | built from `docker/node/Dockerfile`, target `prod` | Nuxt server: renders the public site and serves the back office. Runs as the unprivileged `node` user. | none |
 | `nginx` | built from `docker/php/Dockerfile`, target `nginx` | Serves the static files of the API and the uploaded photos, passes the rest to PHP-FPM. | volume `uploads`, read only |
 | `php` | built from `docker/php/Dockerfile`, target `prod` | Symfony and API Platform under PHP-FPM, run as `www-data`. Sources, dependencies and cache are in the image. | volumes `uploads`, `jwt_keys` |

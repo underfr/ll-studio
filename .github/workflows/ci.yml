@@ -313,7 +313,9 @@ jobs:
 
       - name: Show the container logs
         if: failure()
-        run: $COMPOSE logs --tail=200
+        run: |
+          $COMPOSE logs --tail=200
+          sh .github/scripts/annotate-logs.sh "$COMPOSE"
 
   production:
     name: Production stack (build and smoke test)
@@ -369,7 +371,9 @@ jobs:
 
       - name: Show the container logs
         if: failure()
-        run: $COMPOSE logs --tail=200
+        run: |
+          $COMPOSE logs --tail=200
+          sh .github/scripts/annotate-logs.sh "$COMPOSE"
 
       - name: Stop the stack
         if: always()
