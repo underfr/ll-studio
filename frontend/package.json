@@ -13,15 +13,17 @@
   "dependencies": {
     "@tailwindcss/vite": "4.3.3",
     "daisyui": "5.7.47",
-    "nuxt": "^4.5.0",
+    "nuxt": "^4.5.2",
     "tailwindcss": "4.3.3",
-    "vue": "^3.5.40",
+    "vue": "^3.5.47",
     "vue-router": "^5.2.0"
   },
   "devDependencies": {
     "@nuxt/test-utils": "4.3.3",
     "@vue/test-utils": "2.5.1",
     "happy-dom": "20.14.5",
+    "rolldown": "~1.2.19",
+    "vite": "~8.3.8",
     "vitest": "5.0.3"
   }
 }
