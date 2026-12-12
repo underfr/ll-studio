@@ -43,7 +43,7 @@ jobs:
       vitest: ${{ steps.suites.outputs.vitest }}
       cypress: ${{ steps.suites.outputs.cypress }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Look for the test suites of this branch
         id: suites
@@ -66,7 +66,7 @@ jobs:
       APP_SECRET: ci-only-not-a-secret
       JWT_PASSPHRASE: ci-only-not-a-secret
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -79,7 +79,7 @@ jobs:
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
           key: composer-${{ runner.os }}-${{ hashFiles('backend/composer.lock') }}
@@ -112,13 +112,13 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -134,7 +134,7 @@ jobs:
     name: Dependency audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -142,11 +142,11 @@ jobs:
           tools: composer:v2
           coverage: none
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
 
@@ -193,7 +193,7 @@ jobs:
       APP_SECRET: ci-only-not-a-secret
       JWT_PASSPHRASE: ci-only-not-a-secret
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -206,7 +206,7 @@ jobs:
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
           key: composer-${{ runner.os }}-${{ hashFiles('backend/composer.lock') }}
@@ -233,13 +233,13 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           version: ${{ env.PNPM_VERSION }}
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -260,7 +260,7 @@ jobs:
     env:
       COMPOSE: docker compose -f docker/docker-compose.yml
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # The end-to-end tests run against the development stack, as on a
       # workstation: Cypress itself runs on the runner (docs/tests/03-execution.md).
@@ -277,19 +277,19 @@ jobs:
       - name: Wait for the front-end
         run: sh docker/scripts/wait-for-url.sh http://localhost:3000/ 600
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           # e2e/pnpm-workspace.yaml approves the Cypress install script with
           # the allowBuilds setting of pnpm 11.
           version: 11
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
           cache-dependency-path: e2e/pnpm-lock.yaml
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/Cypress
           key: cypress-${{ runner.os }}-${{ hashFiles('e2e/pnpm-lock.yaml') }}
@@ -301,11 +301,22 @@ jobs:
       # Loads the fixtures before the run (e2e/cypress.config.ts).
       - name: Run the end-to-end tests
         working-directory: e2e
-        run: pnpm test
+        shell: bash
+        run: pnpm test 2>&1 | tee "$RUNNER_TEMP/cypress.log"
+
+      # Each spec prints its failed tests between "N failing" and its results
+      # table; the screenshot names carry the full title of each failed test.
+      - name: Report the failed tests
+        if: failure()
+        run: |
+          awk '/[0-9]+ failing/ { show = 1 } /\(Results\)/ { show = 0 } show' "$RUNNER_TEMP/cypress.log" \
+            | head -c 20000 | sh .github/scripts/annotate.sh error "Failed end-to-end tests"
+          find e2e/cypress/screenshots -name '*.png' 2>/dev/null \
+            | sh .github/scripts/annotate.sh warning "Screenshots of the failures"
 
       - name: Keep the screenshots of the failed tests
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cypress-screenshots
           path: e2e/cypress/screenshots
@@ -325,7 +336,7 @@ jobs:
       COMPOSE: docker compose --env-file docker/.env.prod -f docker/compose.prod.yaml
       DOMAIN: llstudio.localhost
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Validate the production Compose file with the example settings
         run: docker compose --env-file docker/.env.prod.example -f docker/compose.prod.yaml config --quiet
