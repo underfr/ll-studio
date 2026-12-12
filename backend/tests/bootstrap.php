@@ -9,18 +9,17 @@ if (method_exists(Dotenv::class, 'bootEnv')) {
 }
 
 /*
- * Garde-fou. Les tests remettent la base de données à zéro avant chacun
- * d'eux : hors environnement de test, c'est la base de développement qui
- * serait effacée. C'est arrivé une fois, quand le conteneur imposait APP_ENV=dev
- * par $_ENV (voir phpunit.dist.xml). On refuse donc de démarrer plutôt que de
- * risquer de recommencer.
+ * Safety net. The tests reset the database before each of them: outside the
+ * test environment, the development database would be wiped. It happened
+ * once, when the container forced APP_ENV=dev through $_ENV (see
+ * phpunit.dist.xml). So we refuse to start rather than risk it again.
  */
-$environnement = $_ENV['APP_ENV'] ?? $_SERVER['APP_ENV'] ?? null;
+$environment = $_ENV['APP_ENV'] ?? $_SERVER['APP_ENV'] ?? null;
 
-if ('test' !== $environnement) {
+if ('test' !== $environment) {
     fwrite(STDERR, sprintf(
-        "Tests interrompus : l'environnement résolu est « %s » et non « test ». La base de données de cet environnement serait effacée.\n",
-        $environnement ?? 'aucun',
+        "Tests aborted: the resolved environment is \"%s\", not \"test\". The database of that environment would be wiped.\n",
+        $environment ?? 'none',
     ));
 
     exit(1);

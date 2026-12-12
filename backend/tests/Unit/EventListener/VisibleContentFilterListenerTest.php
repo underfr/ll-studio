@@ -18,73 +18,73 @@ use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 
 final class VisibleContentFilterListenerTest extends KernelTestCase
 {
-    #[TestDox('CT-UB-08 · l\'administrateur n\'est pas filtré')]
-    public function testAdministrateurNonFiltre(): void
+    #[TestDox('CT-UB-08 · the administrator is not filtered')]
+    public function testAdministratorNotFiltered(): void
     {
-        $this->connecter((new User())->setRoles(['ROLE_ADMIN']));
+        $this->logIn((new User())->setRoles(['ROLE_ADMIN']));
 
-        $this->ecouter(HttpKernelInterface::MAIN_REQUEST);
+        $this->dispatchRequest(HttpKernelInterface::MAIN_REQUEST);
 
-        self::assertFalse($this->filtres()->isEnabled(VisibleContentFilter::NAME));
+        self::assertFalse($this->filters()->isEnabled(VisibleContentFilter::NAME));
     }
 
-    #[TestDox('CT-UB-08 · un compte est filtré, avec son identifiant de propriétaire')]
-    public function testCompteFiltreAvecProprietaire(): void
+    #[TestDox('CT-UB-08 · an account is filtered, with its owner identifier')]
+    public function testAccountFilteredWithOwner(): void
     {
-        $this->connecter($this->compte(42));
+        $this->logIn($this->account(42));
 
-        $this->ecouter(HttpKernelInterface::MAIN_REQUEST);
+        $this->dispatchRequest(HttpKernelInterface::MAIN_REQUEST);
 
-        self::assertTrue($this->filtres()->isEnabled(VisibleContentFilter::NAME));
-        self::assertTrue($this->filtres()->getFilter(VisibleContentFilter::NAME)->hasParameter(VisibleContentFilter::OWNER_PARAM));
+        self::assertTrue($this->filters()->isEnabled(VisibleContentFilter::NAME));
+        self::assertTrue($this->filters()->getFilter(VisibleContentFilter::NAME)->hasParameter(VisibleContentFilter::OWNER_PARAM));
     }
 
-    #[TestDox('CT-UB-08 · un anonyme est filtré, sans propriétaire, même après un compte')]
-    public function testAnonymeFiltreSansProprietaire(): void
+    #[TestDox('CT-UB-08 · an anonymous visitor is filtered, without an owner, even after an account')]
+    public function testAnonymousFilteredWithoutOwner(): void
     {
-        // Un compte d'abord, puis un anonyme : l'identifiant du premier ne doit
-        // pas rester collé au second, cas d'un processus qui survivrait à la
-        // requête.
-        $this->connecter($this->compte(42));
-        $this->ecouter(HttpKernelInterface::MAIN_REQUEST);
+        // An account first, then an anonymous visitor: the identifier of the
+        // first one must not stick to the second, as it would in a process
+        // that outlives the request.
+        $this->logIn($this->account(42));
+        $this->dispatchRequest(HttpKernelInterface::MAIN_REQUEST);
 
         static::getContainer()->get('security.token_storage')->setToken(null);
-        $this->ecouter(HttpKernelInterface::MAIN_REQUEST);
+        $this->dispatchRequest(HttpKernelInterface::MAIN_REQUEST);
 
-        self::assertTrue($this->filtres()->isEnabled(VisibleContentFilter::NAME));
-        self::assertFalse($this->filtres()->getFilter(VisibleContentFilter::NAME)->hasParameter(VisibleContentFilter::OWNER_PARAM));
+        self::assertTrue($this->filters()->isEnabled(VisibleContentFilter::NAME));
+        self::assertFalse($this->filters()->getFilter(VisibleContentFilter::NAME)->hasParameter(VisibleContentFilter::OWNER_PARAM));
     }
 
-    #[TestDox('CT-UB-08 · une sous-requête ne touche pas à l\'état du filtre')]
-    public function testSousRequeteIgnoree(): void
+    #[TestDox('CT-UB-08 · a sub-request leaves the filter state alone')]
+    public function testSubRequestIgnored(): void
     {
         static::getContainer()->get('security.token_storage')->setToken(null);
 
-        $this->ecouter(HttpKernelInterface::SUB_REQUEST);
+        $this->dispatchRequest(HttpKernelInterface::SUB_REQUEST);
 
-        self::assertFalse($this->filtres()->isEnabled(VisibleContentFilter::NAME));
+        self::assertFalse($this->filters()->isEnabled(VisibleContentFilter::NAME));
     }
 
-    private function ecouter(int $type): void
+    private function dispatchRequest(int $type): void
     {
         static::getContainer()->get(VisibleContentFilterListener::class)(
             new RequestEvent(static::$kernel, new Request(), $type),
         );
     }
 
-    private function filtres(): FilterCollection
+    private function filters(): FilterCollection
     {
         return static::getContainer()->get(EntityManagerInterface::class)->getFilters();
     }
 
-    private function connecter(User $user): void
+    private function logIn(User $user): void
     {
         static::getContainer()->get('security.token_storage')
             ->setToken(new UsernamePasswordToken($user, 'api', $user->getRoles()));
     }
 
-    /** Compte non administrateur muni d'un identifiant, sans passer par la base. */
-    private function compte(int $id): User
+    /** Non-administrator account with an identifier, without going through the database. */
+    private function account(int $id): User
     {
         $user = new User();
         (new \ReflectionProperty(User::class, 'id'))->setValue($user, $id);

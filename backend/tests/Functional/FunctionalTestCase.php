@@ -7,7 +7,7 @@ namespace App\Tests\Functional;
 use ApiPlatform\Symfony\Bundle\Test\ApiTestCase;
 use ApiPlatform\Symfony\Bundle\Test\Client;
 use App\Entity\User;
-use App\Tests\Support\FakerPartage;
+use App\Tests\Support\SharedFaker;
 use Lexik\Bundle\JWTAuthenticationBundle\Services\JWTTokenManagerInterface;
 use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -15,11 +15,11 @@ use Zenstruck\Foundry\Test\Factories;
 use Zenstruck\Foundry\Test\ResetDatabase;
 
 /**
- * Socle des tests fonctionnels de l'API.
+ * Base class of the API functional tests.
  *
- * Chaque test part d'une base vide (ResetDatabase) et y crée ses propres
- * données avec les factories Foundry : aucun test ne dépend d'un autre, ni des
- * fixtures de développement.
+ * Each test starts from an empty database (ResetDatabase) and creates its own
+ * data with the Foundry factories: no test depends on another one, nor on the
+ * development fixtures, so any test can run alone or in any order.
  */
 abstract class FunctionalTestCase extends ApiTestCase
 {
@@ -27,8 +27,8 @@ abstract class FunctionalTestCase extends ApiTestCase
     use ResetDatabase;
 
     /**
-     * Fixé explicitement : laissé à null, API Platform émet une dépréciation,
-     * et phpunit.dist.xml fait échouer la suite sur toute dépréciation.
+     * Set explicitly: left to null, API Platform triggers a deprecation, and
+     * phpunit.dist.xml fails the suite on any deprecation.
      */
     protected static ?bool $alwaysBootKernel = true;
 
@@ -39,120 +39,120 @@ abstract class FunctionalTestCase extends ApiTestCase
     {
         parent::setUp();
 
-        // La base vient d'être remise à zéro : la mémoire d'unicité de Faker
-        // doit l'être aussi, sinon elle s'épuiserait au fil de la suite.
-        FakerPartage::instance()->unique(true);
+        // The database has just been reset: the Faker uniqueness memory must
+        // be reset too, otherwise it would run dry over the suite.
+        SharedFaker::instance()->unique(true);
 
-        // Le limiteur de tentatives de connexion garde son état dans un cache
-        // qui survit d'un test à l'autre : un test qui provoque des échecs
-        // verrouillerait les suivants.
+        // The login rate limiter keeps its state in a cache that survives
+        // from one test to the next: a test that causes failures would lock
+        // the following ones.
         static::getContainer()->get('cache.rate_limiter')->clear();
 
-        (new Filesystem())->remove(self::dossierEnvois());
+        (new Filesystem())->remove(self::uploadDirectory());
     }
 
-    /** Client sans jeton, comme un visiteur du site public. */
-    protected function anonyme(): Client
+    /** Client without a token, like a visitor of the public site. */
+    protected function anonymous(): Client
     {
         return static::createClient();
     }
 
-    /** Client authentifié pour le compte donné. */
-    protected function connecte(User $user): Client
+    /** Client authenticated as the given account. */
+    protected function loggedIn(User $user): Client
     {
         return static::createClient([], [
-            'headers' => ['Authorization' => 'Bearer '.$this->jeton($user)],
+            'headers' => ['Authorization' => 'Bearer '.$this->token($user)],
         ]);
     }
 
     /**
-     * Jeton d'accès émis directement par Lexik. Plus rapide qu'un passage par
-     * /api/login, et sans effet sur le limiteur de tentatives : les tests
-     * d'authentification, eux, passent par la vraie route.
+     * Access token issued directly by Lexik. Faster than going through
+     * /api/login, and without any effect on the rate limiter: the
+     * authentication tests, on the other hand, use the real route.
      */
-    protected function jeton(User $user): string
+    protected function token(User $user): string
     {
         return static::getContainer()->get(JWTTokenManagerInterface::class)->create($user);
     }
 
-    /** Modification partielle, au seul format accepté par API Platform. */
-    protected function patch(Client $client, string $url, array $donnees): void
+    /** Partial update, in the only format API Platform accepts. */
+    protected function patch(Client $client, string $url, array $data): void
     {
         $client->request('PATCH', $url, [
             'headers' => ['Content-Type' => self::MERGE_PATCH],
-            'json' => $donnees,
+            'json' => $data,
         ]);
     }
 
     /**
-     * Envoi d'une photo en multipart/form-data. Les valeurs structurées
-     * (booléens, IRI) sont encodées en JSON, comme le fera le back-office :
-     * c'est ce que MultipartDecoder sait relire.
+     * Uploads a photo as multipart/form-data. Structured values (booleans,
+     * IRIs) are JSON encoded, as the back office will do: that is what
+     * MultipartDecoder knows how to read back.
      *
-     * @param array<string, mixed> $champs
+     * @param array<string, mixed> $fields
      */
-    protected function envoyerPhoto(Client $client, array $champs, ?UploadedFile $fichier = null): void
+    protected function uploadPhoto(Client $client, array $fields, ?UploadedFile $file = null): void
     {
-        $parametres = array_map(
-            static fn (mixed $valeur): string => \is_string($valeur) ? $valeur : json_encode($valeur, \JSON_THROW_ON_ERROR),
-            $champs,
+        $parameters = array_map(
+            static fn (mixed $value): string => \is_string($value) ? $value : json_encode($value, \JSON_THROW_ON_ERROR),
+            $fields,
         );
 
         $client->request('POST', '/api/photos', [
             'headers' => ['Content-Type' => 'multipart/form-data'],
             'extra' => [
-                'parameters' => $parametres,
-                'files' => null === $fichier ? [] : ['imageFile' => $fichier],
+                'parameters' => $parameters,
+                'files' => null === $file ? [] : ['imageFile' => $file],
             ],
         ]);
     }
 
     /**
-     * Copie d'une image de référence, prête à être envoyée. On n'envoie jamais
-     * l'original : VichUploader déplace le fichier reçu.
+     * Copy of a reference image, ready to be uploaded. The original is never
+     * sent: VichUploader moves the received file.
      */
-    protected function image(string $nom): UploadedFile
+    protected function image(string $name): UploadedFile
     {
-        $source = __DIR__.'/../fixtures/images/'.$nom;
-        $copie = sys_get_temp_dir().'/'.uniqid('envoi-', true).'-'.$nom;
-        copy($source, $copie);
+        $source = __DIR__.'/../fixtures/images/'.$name;
+        $copy = sys_get_temp_dir().'/'.uniqid('upload-', true).'-'.$name;
+        copy($source, $copy);
 
-        return new UploadedFile($copie, $nom, null, null, true);
+        return new UploadedFile($copy, $name, null, null, true);
     }
 
-    /** Dossier où atterrissent les fichiers envoyés en environnement de test. */
-    protected static function dossierEnvois(): string
+    /** Folder where uploaded files land in the test environment. */
+    protected static function uploadDirectory(): string
     {
         return static::getContainer()->getParameter('kernel.project_dir').'/var/test/uploads/photos';
     }
 
     /**
-     * Messages de validation d'une réponse 422, regroupés par champ.
+     * Validation messages of a 422 response, grouped by field.
      *
-     * @param array<string, mixed> $reponse
+     * @param array<string, mixed> $response
      *
      * @return array<string, list<string>>
      */
-    protected static function violations(array $reponse): array
+    protected static function violations(array $response): array
     {
-        $parChamp = [];
+        $byField = [];
 
-        foreach ($reponse['violations'] ?? [] as $violation) {
-            $parChamp[$violation['propertyPath']][] = $violation['message'];
+        foreach ($response['violations'] ?? [] as $violation) {
+            $byField[$violation['propertyPath']][] = $violation['message'];
         }
 
-        return $parChamp;
+        return $byField;
     }
 
     /**
-     * Identifiants des éléments d'une collection JSON-LD.
+     * Identifiers of the items of a JSON-LD collection.
      *
      * @param array<string, mixed> $collection
      *
      * @return list<string>
      */
-    protected static function iris(array $collection, string $cle = 'member'): array
+    protected static function iris(array $collection, string $key = 'member'): array
     {
-        return array_map(static fn (array $element): string => $element['@id'], $collection[$cle] ?? []);
+        return array_map(static fn (array $item): string => $item['@id'], $collection[$key] ?? []);
     }
 }
