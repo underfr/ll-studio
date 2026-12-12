@@ -1,2 +1,17 @@
 allowBuilds:
   esbuild: true
+
+# Transitive dependencies forced to a patched release (issue #48). Overrides are
+# read from this file by pnpm 10 (CI and images) and pnpm 11.
+overrides:
+  # nuxt > @nuxt/nitro-server > nitropack > @vercel/nft > @mapbox/node-pre-gyp
+  # asks for tar ^7.4.0; the tar advisories are fixed in 8.0.2 only. tar 8 keeps
+  # the same API and a CommonJS entry, and needs Node 22 (the images run 24).
+  tar: ^8.0.2
+  # nitropack > archiver > readdir-glob asks for minimatch ^10.2.2; the ReDoS
+  # fixes are in 11.0.8. readdir-glob only builds Minimatch objects, whose API
+  # is the same in 11 (already used elsewhere in the tree).
+  readdir-glob>minimatch: ^11.0.8
+  # cssnano > postcss-svgo > svgo and css-select ask for css-what ^7.0.0; the fix
+  # is in 8.1.0, which exports the same functions as an ES module.
+  css-what: ^8.1.0
