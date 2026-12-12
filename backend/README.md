@@ -14,7 +14,6 @@ backend/
 │   ├── jwt/                    JWT key pair, generated on the first start, ignored by git
 │   ├── routes.yaml             login, refresh and logout routes
 │   └── services.yaml           service defaults and the demo password parameter
-├── fixtures/photos/            reference images copied by the fixtures
 ├── migrations/                 Doctrine migrations, one per schema change
 ├── public/
 │   ├── index.php               front controller

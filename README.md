@@ -105,7 +105,6 @@ flowchart LR
 ll-studio/
 ├── backend/               Symfony API: entities, security, serialization (see backend/README.md)
 │   ├── config/            bundle configuration, routes, security
-│   ├── fixtures/photos/   reference images of the development data set
 │   ├── migrations/        Doctrine migrations
 │   ├── public/            front controller; uploads/ receives the photos
 │   └── src/               application code
