@@ -64,8 +64,8 @@ The workflow `.github/workflows/ci.yml` runs on GitHub Actions:
 
 | Job | What it checks |
 |---|---|
-| Back-end (lint) | PHP 8.4: `composer validate`, `composer install`, `lint:container`, `lint:yaml`, and PHPStan when `backend/phpstan.dist.neon` exists. |
-| Front-end (build) | Node 24 and pnpm: install from the lock file (`--frozen-lockfile`), production build (`nuxt build`). |
+| Back-end (lint) | PHP 8.4: `composer validate`, `composer install`, `lint:container`, `lint:yaml`, the coding standard (PHP CS Fixer, `--dry-run`), and PHPStan when `backend/phpstan.dist.neon` exists. |
+| Front-end (build) | Node 24 and pnpm: install from the lock file (`--frozen-lockfile`), ESLint (`pnpm lint`), type check (`pnpm typecheck`, vue-tsc), production build (`nuxt build`). |
 | Dependency audit | `composer audit` and `pnpm audit` on the lock files. High and critical advisories fail the job; lower ones are listed in its log. |
 | PHPUnit | Unit and functional tests, against a MySQL 8.4 service and the `llstudio_test` database. |
 | Vitest | Unit and component tests of the front-end. |

@@ -269,13 +269,22 @@ Warning: the Cypress suite reloads the fixtures, which resets the development da
 
 ## Quality and audits
 
+The same checks run in CI on every push. Locally, from the repository root, in the containers of the development stack:
+
+| Check | API (`docker compose -f docker/docker-compose.yml exec php ...`) | Front end (`docker compose -f docker/docker-compose.yml exec frontend ...`) |
+|---|---|---|
+| Formatting | `composer cs-check` (PHP CS Fixer, Symfony rule set); fix with `composer cs-fix` | `pnpm lint` (ESLint, Nuxt rules); fix with `pnpm lint:fix` |
+| Static analysis and types | `composer phpstan` (PHPStan level 6, no baseline) | `pnpm typecheck` (vue-tsc) |
+| Dependency advisories | `composer audit` | `pnpm audit --audit-level=high` |
+| All the API checks in a row | `composer back-end-audit` | |
+
 - **Back-end audit**: security, dependencies and static analysis of the API, in [docs/back-end-audit.md](docs/back-end-audit.md).
 - **Test and audit plan**: what is checked (functional tests, accessibility, performance, security, compatibility), with which tools and when, in [docs/test-and-audit-plan.md](docs/test-and-audit-plan.md).
-- **Conventions**: `declare(strict_types=1)` and typed properties in PHP, TypeScript in the front end, PHPDoc and JSDoc on every class, public method, composable and component, `backend/.editorconfig` for formatting.
+- **Conventions**: `declare(strict_types=1)` and typed properties in PHP, TypeScript in the front end, PHPDoc and JSDoc on every class, public method, composable and component. The formatting is checked by PHP CS Fixer and ESLint (details in [backend/README.md](backend/README.md#quality-checks) and [frontend/README.md](frontend/README.md#commands)).
 
 ## Continuous integration
 
-The [CI workflow](.github/workflows/ci.yml) runs on every push, on the pull requests to `main` and `tests`, and every Monday: Composer validation, `lint:container`, `lint:yaml` and PHPStan on the API, production build of the front end, type check, tests and build of the photo MCP server, audit of the PHP and JavaScript dependencies, the test suites when the branch contains them, and a build of the production stack checked by a smoke test over HTTPS. Results are on the [Actions page](https://github.com/underfr/ll-studio/actions/workflows/ci.yml).
+The [CI workflow](.github/workflows/ci.yml) runs on every push, on the pull requests to `main` and `tests`, and every Monday: Composer validation, `lint:container`, `lint:yaml`, PHP CS Fixer and PHPStan on the API, ESLint, vue-tsc and the production build of the front end, type check, tests and build of the photo MCP server, audit of the PHP and JavaScript dependencies, the test suites when the branch contains them, and a build of the production stack checked by a smoke test over HTTPS. Results are on the [Actions page](https://github.com/underfr/ll-studio/actions/workflows/ci.yml).
 
 ## Deployment
 

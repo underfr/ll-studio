@@ -2,14 +2,17 @@
 
 Audit of the back end (Symfony 8.1 and API Platform 4.3), done for issue #48 on
 12 December 2026, on the branch `fix/security-updates-and-back-end-audit`, then
-completed by `fix/48-pnpm-audit-tar` (pnpm overrides). It covers the dependency
-advisories (with the front-end lockfile, which ships in the same release), static
-analysis, the test suites and their coverage, and a few manual security checks on
-the local API.
+completed by `fix/48-pnpm-audit-tar` (pnpm overrides) and
+`chore/48-code-quality-tooling` (coding standard, empty PHPStan baseline, no CDN
+download in the build). It covers the dependency advisories (with the front-end
+lockfile, which ships in the same release), static analysis and coding standard,
+the test suites and their coverage, and a few manual security checks on the local
+API.
 
 How to run it again, in the `php` container: `composer back-end-audit`
-(advisories, then PHPStan). In the `frontend` container: `pnpm audit`. The CI job
-"Dependency audit" runs both and fails on a high or critical advisory.
+(advisories, coding standard, then PHPStan). In the `frontend` container:
+`pnpm audit`. The CI job "Dependency audit" runs both audits and fails on a high
+or critical advisory; the job "Back-end (lint)" runs PHP CS Fixer and PHPStan.
 
 ## 1. Dependency advisories
 
@@ -55,19 +58,31 @@ What is left:
 - **Nuxt:** 11 pairs (8 advisories, none high), all fixed only in Nuxt 4.6. See F1.
 - **doctrine/common** is abandoned: it comes with API Platform. Reported, accepted.
 
-## 2. Static analysis (PHPStan)
+## 2. Static analysis and coding standard
 
 PHPStan 2.4 with the Symfony and Doctrine extensions, on `src/`
-(`backend/phpstan.dist.neon`). **Level 6**, the minimum set by #48, passes: the 4
-errors the current code raises at that level are frozen in
-`backend/phpstan-baseline.neon`, so that any new code is held to level 6.
+(`backend/phpstan.dist.neon`). **Level 6**, the minimum set by #48, passes with
+**no baseline**. The first pass found 4 errors at that level, now fixed:
 
-| Level | Errors | New errors at this level |
+- `instanceof` always true in `PhotoUploadProcessor` and
+  `UserPasswordHasherProcessor`: the processor generics already state the class
+  of `$data`, so the test is gone.
+- `Album::$category` and `Photo::$category` are nullable in PHP while the column
+  is not. This is on purpose: a request without a category must reach the
+  `NotNull` constraint (422 with a French message), not fail on a type error.
+  phpstan-doctrine is told so (`allowNullablePropertyForRequiredField`).
+
+| Level | Errors | What is reported |
 | --- | --- | --- |
-| 0 to 3 | 2 | `Album::$category` and `Photo::$category` are nullable in PHP, the column is not (a `NotNull` constraint guards it) |
-| 4 to 6 | 4 | `instanceof` always true in `PhotoUploadProcessor` and `UserPasswordHasherProcessor` |
-| 7 to 8 | 6 | `User::getUserIdentifier()` may return an empty string; the `MultipartDecoder` callback expects a string but can receive an array (F3) |
-| 9 to 10 | 8 | `CreateAdminCommand` passes `mixed` console input to the password hasher |
+| 0 to 6 | 0 | |
+| 7 to 8 | 2 | `User::getUserIdentifier()` may return an empty string; the `MultipartDecoder` callback expects a string but can receive an array (F3) |
+| 9 to 10 | 4 | `CreateAdminCommand` passes `mixed` console input to the password hasher |
+
+PHP CS Fixer 3.95 checks the coding standard of the whole back end
+(`backend/.php-cs-fixer.dist.php`): the Symfony rule set, plus
+`declare(strict_types=1)` in every file. The code already followed it: the first
+pass changed 9 files, without changing behaviour (strict types in the 4 files that
+lacked them, sorted imports, single quotes, one global class import).
 
 ## 3. Tests and coverage
 
@@ -107,5 +122,6 @@ Manual checks on the local API:
 | F1 | Medium | Advisories fixed only in Nuxt 4.6. The ones that touch this site: the message and data of an unhandled server-rendering error reach the browser, and the `/admin` route rules (client-only rendering, `X-Robots-Tag`) are skipped for a case variant such as `/ADMIN` (no data exposed: the server never holds a token). | Issue to create: upgrade to Nuxt 4.6 after the oral, with the full test pass, then drop the pins and overrides it makes useless |
 | F2 | Medium | The in-range update broke the production build: Vite 8.4 brings Rolldown 1.4, while Nuxt 4.5.2 needs Rolldown 1.2. | Fixed: Vite `~8.3.8` and Rolldown `~1.2.19` pinned as dev dependencies; remove the pins with F1 |
 | F3 | Low | `MultipartDecoder` answers 500 (`TypeError`) when a form field is sent as an array (`title[]=...`). Only an admin can reach it, and production shows no detail, but it should be a 400. | Issue to create: reject non-text fields with a 400, add a functional test |
-| F4 | Low | 4 PHPStan errors frozen in the baseline at level 6, 8 at level 9 (section 2). | Issue to create: fix them, empty the baseline, then aim for level 8. If a file in the baseline is renamed, regenerate the baseline |
+| F4 | Low | 4 PHPStan errors frozen in a baseline at level 6, 8 at level 9 (section 2). | Fixed: the baseline is empty and removed. 2 errors remain at level 7 and 8, 4 at level 9: fix them, then raise the level to 8 |
 | F5 | Low | Tests that depend on library details: Symfony 8.1.14 matches cookies by path and rewords French validation messages; vue-router 5.7 restores the scroll position from `sessionStorage`; one Cypress helper waited for Vue to mount, not for Nuxt hydration to end (a race that also happens before the update). | Patch for the `tests` branch (7 files) handed over; vue-router kept on 5.2.0 until the end-to-end test is adapted |
+| F6 | Low | Every `composer install` (CI jobs, production image) downloaded `@hotwired/turbo` and `@hotwired/stimulus` from cdn.jsdelivr.net through the `importmap:install` auto-script, so an outage of the CDN failed the build. The API uses neither: it renders no page, and Swagger UI ships its assets through `assets:install`. | Fixed: AssetMapper, Turbo and Stimulus removed with their recipes; `/api/docs` still answers 200 with all its assets, in dev and prod |
