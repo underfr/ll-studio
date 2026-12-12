@@ -32,8 +32,10 @@ beforeAll(async () => {
   writeFileSync(path.join(library, 'race/broken.jpg'), 'not a jpeg');
   writeFileSync(path.join(library, 'race/notes.txt'), 'notes');
   await writePhoto(path.join(exportFolder, '2024/1-already-exported.jpg'), { seed: 9 });
-  // A hidden folder.
+  // A hidden folder, and the metadata file macOS writes next to a photo
+  // copied to a Windows disk: 4 KB named like a JPEG, but not an image.
   await writePhoto(path.join(library, '.thumbnails/thumb.jpg'), { seed: 9 });
+  writeFileSync(path.join(library, 'race/._burst-2.jpg'), Buffer.alloc(4096, 0x00));
 });
 
 afterAll(cleanup);

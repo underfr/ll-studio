@@ -246,7 +246,9 @@ async function scanFile(file: string, catalog: Catalog, progress: ScanProgress, 
 
 /**
  * Lists the files below a folder, depth first, without following links.
- * Hidden folders, system folders and the excluded folders are skipped.
+ * Hidden folders, system folders and the excluded folders are skipped, and so
+ * are hidden files: among them the `._IMG_1234.JPG` files macOS writes next to
+ * each photo copied to a Windows disk, which hold metadata, not an image.
  *
  * @param root Folder to walk.
  * @param excluded Folders to leave out.
@@ -273,7 +275,7 @@ async function* walk(root: string, excluded: readonly string[], signal: AbortSig
           continue;
         }
         subfolders.push(entryPath);
-      } else if (entry.isFile()) {
+      } else if (entry.isFile() && !entry.name.startsWith('.')) {
         yield entryPath;
       }
     }
