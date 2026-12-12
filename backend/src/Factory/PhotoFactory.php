@@ -8,16 +8,27 @@ use App\Entity\Photo;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
+ * Builds photos for the fixtures and the tests. The file name is random:
+ * no file is written to disk, so these photos have no real image.
+ *
  * @extends PersistentObjectFactory<Photo>
  */
 final class PhotoFactory extends PersistentObjectFactory
 {
+    /**
+     * @return class-string entity class built by this factory
+     */
     #[\Override]
     public static function class(): string
     {
         return Photo::class;
     }
 
+    /**
+     * Default values, overridden by the attributes given to create() or with().
+     *
+     * @return array<string, mixed>
+     */
     #[\Override]
     protected function defaults(): array|callable
     {
@@ -35,7 +46,7 @@ final class PhotoFactory extends PersistentObjectFactory
     }
 
     /**
-     * Photo masquée du site public.
+     * Photo hidden from the public site.
      */
     public function hidden(): static
     {

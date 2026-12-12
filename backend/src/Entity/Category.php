@@ -24,28 +24,28 @@ use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
 
 /**
- * Catégorie thématique (Nature, Spectacle, Espace, Voiture, Événements…).
- * Une photo et un album appartiennent chacun à une seule catégorie.
+ * Thematic category (Nature, Spectacle, Espace, Voiture, Événements...).
+ * A photo and an album each belong to exactly one category.
  */
 #[ApiResource(
-    description: 'Catégories thématiques utilisées pour classer les photos et les albums.',
+    description: 'Thematic categories used to classify photos and albums.',
     operations: [
         new GetCollection(
             security: "is_granted('PUBLIC_ACCESS')",
             openapi: new OpenApiOperation(
-                summary: 'Lister les catégories',
-                description: "Collection volontairement non paginée : elle alimente les filtres de la galerie et les menus "
-                    ."déroulants du back-office. Triée par nom croissant, avec le nombre de photos rattachées.",
+                summary: 'List categories',
+                description: 'Deliberately unpaginated collection: it feeds the gallery filters and the back office '
+                    .'drop-down menus. Sorted by name, ascending, with the number of photos attached.',
             ),
         ),
-        new Get(security: "is_granted('PUBLIC_ACCESS')", openapi: new OpenApiOperation(summary: 'Consulter une catégorie')),
-        new Post(security: "is_granted('ROLE_ADMIN')", openapi: new OpenApiOperation(summary: 'Créer une catégorie')),
-        new Patch(security: "is_granted('ROLE_ADMIN')", openapi: new OpenApiOperation(summary: 'Renommer une catégorie')),
+        new Get(security: "is_granted('PUBLIC_ACCESS')", openapi: new OpenApiOperation(summary: 'Get a category')),
+        new Post(security: "is_granted('ROLE_ADMIN')", openapi: new OpenApiOperation(summary: 'Create a category')),
+        new Patch(security: "is_granted('ROLE_ADMIN')", openapi: new OpenApiOperation(summary: 'Rename a category')),
         new Delete(
             security: "is_granted('ROLE_ADMIN')",
             openapi: new OpenApiOperation(
-                summary: 'Supprimer une catégorie',
-                description: "Échoue si des photos ou des albums y sont encore rattachés (contrainte ON DELETE RESTRICT).",
+                summary: 'Delete a category',
+                description: 'Fails while photos or albums are still attached to it (ON DELETE RESTRICT constraint).',
             ),
         ),
     ],
@@ -71,18 +71,18 @@ class Category
     #[ORM\Column(length: 50, unique: true)]
     #[Assert\NotBlank]
     #[Assert\Length(max: 50)]
-    #[ApiProperty(description: 'Nom affiché de la catégorie.', example: 'Spectacle')]
+    #[ApiProperty(description: 'Displayed name of the category.', example: 'Spectacle')]
     #[Groups(['category:read', 'category:write', 'photo:read', 'album:read'])]
     private string $name = '';
 
     /**
-     * Identifiant lisible utilisé dans les URLs publiques (/galerie?categorie=nature).
+     * Human-readable identifier used in public URLs (/gallery?category=nature).
      */
     #[ORM\Column(length: 60, unique: true)]
     #[Assert\NotBlank]
     #[Assert\Length(max: 60)]
     #[Assert\Regex(pattern: '/^[a-z0-9]+(?:-[a-z0-9]+)*$/', message: 'Le slug ne peut contenir que des minuscules, des chiffres et des tirets.')]
-    #[ApiProperty(description: 'Identifiant lisible utilisé comme valeur de filtre (?category.slug=).', example: 'spectacle')]
+    #[ApiProperty(description: 'Human-readable identifier used as a filter value (?category.slug=).', example: 'spectacle')]
     #[Groups(['category:read', 'category:write', 'photo:read', 'album:read'])]
     private string $slug = '';
 
@@ -98,22 +98,34 @@ class Category
     #[ORM\OneToMany(targetEntity: Album::class, mappedBy: 'category')]
     private Collection $albums;
 
+    /**
+     * Starts with no photo and no album.
+     */
     public function __construct()
     {
         $this->photos = new ArrayCollection();
         $this->albums = new ArrayCollection();
     }
 
+    /**
+     * @return int|null database identifier, null until the category is persisted
+     */
     public function getId(): ?int
     {
         return $this->id;
     }
 
+    /**
+     * Name displayed in the filters and in the home page marquee.
+     */
     public function getName(): string
     {
         return $this->name;
     }
 
+    /**
+     * @param string $name displayed name, unique, 50 characters at most
+     */
     public function setName(string $name): static
     {
         $this->name = $name;
@@ -121,11 +133,17 @@ class Category
         return $this;
     }
 
+    /**
+     * Slug used as the filter value in public URLs (?category=nature).
+     */
     public function getSlug(): string
     {
         return $this->slug;
     }
 
+    /**
+     * @param string $slug lowercase words separated by hyphens, unique among categories
+     */
     public function setSlug(string $slug): static
     {
         $this->slug = $slug;
@@ -134,11 +152,11 @@ class Category
     }
 
     /**
-     * Compteur affiché dans le back-office (« Nature · 51 photos »).
+     * Counter shown in the back office ("Nature · 51 photos").
      *
-     * Comme celui d'Album, il dépend de l'appelant : la collection est chargée
-     * déjà restreinte par VisibleContentFilter. Un visiteur anonyme ne voit
-     * donc plus un univers annonçant des photos qu'il ne peut pas ouvrir.
+     * Like the one on Album, it depends on the caller: the collection is
+     * loaded already restricted by VisibleContentFilter. An anonymous visitor
+     * therefore no longer sees a category announcing photos they cannot open.
      */
     #[Groups(['category:read'])]
     public function getPhotoCount(): int
@@ -154,6 +172,9 @@ class Category
         return $this->photos;
     }
 
+    /**
+     * Attaches a photo to the category and keeps the owning side in sync.
+     */
     public function addPhoto(Photo $photo): static
     {
         if (!$this->photos->contains($photo)) {
@@ -164,6 +185,9 @@ class Category
         return $this;
     }
 
+    /**
+     * Detaches a photo from the in-memory collection. The photo keeps its own category field.
+     */
     public function removePhoto(Photo $photo): static
     {
         $this->photos->removeElement($photo);
@@ -179,6 +203,9 @@ class Category
         return $this->albums;
     }
 
+    /**
+     * Attaches an album to the category and keeps the owning side in sync.
+     */
     public function addAlbum(Album $album): static
     {
         if (!$this->albums->contains($album)) {
@@ -189,6 +216,9 @@ class Category
         return $this;
     }
 
+    /**
+     * Detaches an album from the in-memory collection. The album keeps its own category field.
+     */
     public function removeAlbum(Album $album): static
     {
         $this->albums->removeElement($album);
@@ -196,6 +226,9 @@ class Category
         return $this;
     }
 
+    /**
+     * Label used by Symfony forms and debug output.
+     */
     public function __toString(): string
     {
         return $this->name;

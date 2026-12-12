@@ -8,21 +8,20 @@ export default defineNuxtConfig({
     css: ['~/assets/css/tokens.css'],
 
     vite: {
-        // Tailwind CSS 4 et daisyUI (issue #67). Le module @nuxtjs/tailwindcss
-        // vise encore Tailwind 3 : on passe par le plugin Vite officiel.
+        // Tailwind CSS 4 and daisyUI (issue #67). The @nuxtjs/tailwindcss
+        // module still targets Tailwind 3: the official Vite plugin is used.
         plugins: [tailwindcss()],
     },
 
     routeRules: {
         /*
-         * Le back-office est rendu côté navigateur uniquement (issue #25).
-         * Il n'a pas besoin de référencement, et le serveur Nuxt n'a ainsi
-         * jamais à manipuler de jeton : le jeton d'accès vit dans la mémoire
-         * de l'onglet, le jeton de rafraîchissement dans un cookie HttpOnly
-         * que seule l'API lit.
+         * The back office is rendered in the browser only (issue #25). It
+         * needs no indexing, and the Nuxt server never has to handle a
+         * token: the access token lives in the tab's memory, the refresh
+         * token in an HttpOnly cookie that only the API reads.
          *
-         * L'en-tête X-Robots-Tag double la balise robots du gabarit, que les
-         * robots ne verraient pas sans exécuter JavaScript.
+         * The X-Robots-Tag header doubles the robots meta tag of the layout,
+         * which crawlers would not see without running JavaScript.
          */
         '/admin': { ssr: false, headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
         '/admin/**': { ssr: false, headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
@@ -30,17 +29,18 @@ export default defineNuxtConfig({
 
     runtimeConfig: {
         /*
-         * Origine de l'API vue depuis le serveur Nuxt. Sous Docker, il joint
-         * le conteneur nginx par le réseau interne, sans repasser par le port
-         * publié sur l'hôte. Alimentée par NUXT_API_BASE_SERVER.
+         * API origin as seen from the Nuxt server. Under Docker, it reaches
+         * the nginx container through the internal network, without going
+         * back through the port published on the host. Set by
+         * NUXT_API_BASE_SERVER.
          */
         apiBaseServer: '',
 
         public: {
             /*
-             * Origine de l'API vue depuis le navigateur du visiteur. C'est
-             * elle qui doit apparaître dans le HTML servi.
-             * Alimentée par NUXT_PUBLIC_API_BASE.
+             * API origin as seen from the visitor's browser. This is the one
+             * that must appear in the served HTML.
+             * Set by NUXT_PUBLIC_API_BASE.
              */
             apiBase: 'http://localhost:8000',
         },
@@ -55,10 +55,9 @@ export default defineNuxtConfig({
                 { name: 'viewport', content: 'width=device-width, initial-scale=1' },
             ],
             link: [
-                // Polices de la maquette : Cormorant Garamond pour les titres,
-                // Space Mono pour l'interface, Archivo pour le texte courant.
-                // L'auto-hébergement sera traité avec l'audit de performances
-                // (issue #35).
+                // Mockup fonts: Cormorant Garamond for headings, Space Mono
+                // for the interface, Archivo for body text. Self-hosting will
+                // be handled with the performance audit (issue #35).
                 { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
                 { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossorigin: '' },
                 {

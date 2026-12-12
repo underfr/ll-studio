@@ -3,7 +3,7 @@ lexik_jwt_authentication:
     public_key: '%env(resolve:JWT_PUBLIC_KEY)%'
     pass_phrase: '%env(JWT_PASSPHRASE)%'
 
-    # Durée de vie courte du jeton d'accès : il n'est pas révocable, donc on
-    # limite la fenêtre d'exploitation en cas de vol. Le renouvellement passe
-    # par /api/token/refresh (cf. gesdinet_jwt_refresh_token.yaml).
+    # Short lifetime for the access token: it cannot be revoked, so the
+    # window of abuse after a theft is kept small. Renewal goes through
+    # /api/token/refresh (see gesdinet_jwt_refresh_token.yaml).
     token_ttl: 3600

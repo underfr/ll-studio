@@ -8,7 +8,7 @@ use App\Entity\Category;
 use App\Entity\Photo;
 use App\Factory\AlbumFactory;
 use App\Factory\CategoryFactory;
-use App\Factory\MessageContactFactory;
+use App\Factory\ContactMessageFactory;
 use App\Factory\PhotoFactory;
 use App\Factory\UserFactory;
 use Doctrine\Bundle\FixturesBundle\Fixture;
@@ -17,47 +17,58 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
- * Jeu de données de développement.
+ * Development data set.
  *
- * Les photos, titres et descriptions proviennent du portfolio réel : c'est
- * du contenu représentatif (textes longs, accents, apostrophes typographiques)
- * plutôt que du lorem ipsum, ce qui permet de tester la mise en page du front
- * dans des conditions réalistes.
+ * The photos, titles and descriptions come from the real portfolio: it is
+ * representative content (long texts, accents, typographic apostrophes)
+ * rather than lorem ipsum, so the front end layout is tested in realistic
+ * conditions. The content stays in French, like the site itself.
  *
- * Les fichiers images sont versionnés dans backend/fixtures/photos/ et copiés
- * vers public/uploads/photos/ au chargement, c'est-à-dire le dossier du
- * mapping VichUploader « photo_image ». La colonne filePath ne contient donc
- * que le nom du fichier ; l'URL publique est calculée à la sérialisation.
+ * The image files are versioned in backend/fixtures/photos/ and copied to
+ * public/uploads/photos/ on load, that is the folder of the "photo_image"
+ * VichUploader mapping. The filePath column therefore only holds the file
+ * name; the public URL is computed at serialization time.
  */
 final class AppFixtures extends Fixture
 {
     private const SOURCE_DIR = 'fixtures/photos';
+
     /**
-     * Photos laissées masquées. L'index 8 n'appartient à aucun album et est la
-     * seule photographie d'Astronomie : il couvre l'accès direct par
-     * identifiant et le compteur de catégorie. L'index 9 fait partie de la
-     * série « Puy du Fou 2024 » : il couvre la relation imbriquée et le
-     * compteur d'album. Sans ce second cas, la fuite corrigée à l'issue #45
-     * reste invisible en développement.
+     * Photos left hidden. Index 8 belongs to no album and is the only
+     * Astronomie photo: it covers direct access by identifier and the
+     * category counter. Index 9 is part of the "Puy du Fou 2024" album: it
+     * covers the nested relation and the album counter. Without this second
+     * case, the leak fixed in issue #45 stays invisible in development.
      */
     private const array HIDDEN_PHOTOS = [8, 9];
     private const TARGET_DIR = 'public/uploads/photos';
 
+    /**
+     * @param Filesystem $filesystem    copies the reference images
+     * @param string     $projectDir    root of the Symfony project, base of the source and target folders
+     * @param string     $adminPassword password of the demo administrator, read from FIXTURES_ADMIN_PASSWORD
+     */
     public function __construct(
         private readonly Filesystem $filesystem,
         #[Autowire('%kernel.project_dir%')]
         private readonly string $projectDir,
         /*
-         * Le mot de passe du compte de démonstration vient de
-         * l'environnement. Il n'a rien à faire dans un fichier versionné d'un
-         * dépôt public, et ces fixtures ne s'exécutent de toute façon jamais
-         * en production : DoctrineFixturesBundle n'y est pas chargé.
+         * The password of the demo account comes from the environment. It
+         * has no place in a versioned file of a public repository, and these
+         * fixtures never run in production anyway: DoctrineFixturesBundle is
+         * not loaded there.
          */
         #[Autowire('%env(FIXTURES_ADMIN_PASSWORD)%')]
         private readonly string $adminPassword,
     ) {
     }
 
+    /**
+     * Copies the image files, then loads the whole data set: demo
+     * administrator, categories, photos, albums and contact messages.
+     *
+     * @param ObjectManager $manager entity manager of the fixtures run
+     */
     public function load(ObjectManager $manager): void
     {
         $this->copyPhotoFiles();
@@ -83,9 +94,9 @@ final class AppFixtures extends Fixture
                 'description' => $data['description'],
                 'alt' => $data['alt'],
                 'filePath' => \sprintf('img%02d.jpg', $index),
-                // Deux photos restent masquées : elles servent à vérifier que
-                // le site public ne les voit ni en devinant leur identifiant,
-                // ni au travers de la série qui les contient.
+                // Two photos stay hidden: they are used to check that the
+                // public site sees them neither by guessing their identifier
+                // nor through the album that contains them.
                 'visible' => !\in_array($index, self::HIDDEN_PHOTOS, true),
                 'createdAt' => new \DateTimeImmutable($data['createdAt']),
                 'category' => $categories[$data['category']],
@@ -112,7 +123,7 @@ final class AppFixtures extends Fixture
         ]);
 
         foreach ($this->messageData() as $data) {
-            MessageContactFactory::new()->create([
+            ContactMessageFactory::new()->create([
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'subject' => $data['subject'],
@@ -126,7 +137,7 @@ final class AppFixtures extends Fixture
     }
 
     /**
-     * Copie les images de référence dans le dossier servi par Nginx.
+     * Copies the reference images into the folder served by Nginx.
      */
     private function copyPhotoFiles(): void
     {
@@ -235,8 +246,8 @@ final class AppFixtures extends Fixture
     }
 
     /**
-     * Messages repris des maquettes de l'écran « Messages » du back-office :
-     * deux non lus, deux déjà traités.
+     * Messages taken from the mockups of the back office "Messages" screen:
+     * two unread, two already handled.
      *
      * @return array<int, array{name: string, email: string, subject: string, message: string, read: bool, createdAt: string}>
      */

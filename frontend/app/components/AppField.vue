@@ -1,0 +1,67 @@
+<script setup lang="ts">
+/**
+ * Form field: label, input and error message.
+ *
+ * Built on the daisyUI "fieldset" and "input" components. The "field"
+ * classes stay as hooks for the tests.
+ *
+ * The default daisyUI border, ink at 20%, only reaches 1.5:1 on cream: it is
+ * hard to see where to click. It goes up to 50%, that is 3.5:1 (at least 3:1
+ * for an interface component, issue #33). In error, the input-error class
+ * takes over with the error color.
+ *
+ * Undeclared attributes (name, inputmode, autofocus...) are passed to the
+ * input itself rather than to the wrapper: that is what password managers
+ * and assistive technologies target.
+ *
+ * Exposes `focus()`, so that a form can move the focus to its first invalid
+ * field.
+ */
+defineOptions({ inheritAttrs: false })
+
+/** Value of the input, bound with v-model. */
+const value = defineModel<string>({ required: true })
+
+withDefaults(defineProps<{
+    /** Visible label, also the accessible name of the input. */
+    label: string
+    /** HTML input type; drives the mobile keyboard and password managers. */
+    type?: 'text' | 'email' | 'password' | 'search' | 'tel' | 'url'
+    /** Error message. Its presence alone puts the field in error. */
+    error?: string
+}>(), {
+    type: 'text',
+    error: '',
+})
+
+const input = ref<HTMLInputElement | null>(null)
+
+// useId guarantees identifiers that are stable between server and client
+// rendering.
+const id = useId()
+const errorId = `${id}-error`
+
+defineExpose({ focus: () => input.value?.focus() })
+</script>
+
+<template>
+    <div class="field fieldset" :class="{ 'field--error': error }">
+        <label :for="id" class="field__label fieldset-legend">{{ label }}</label>
+
+        <input
+            :id="id"
+            ref="input"
+            v-model="value"
+            v-bind="$attrs"
+            :type="type"
+            class="field__input input w-full"
+            :class="error ? 'input-error' : 'border-base-content/50'"
+            :aria-invalid="error ? 'true' : undefined"
+            :aria-describedby="error ? errorId : undefined"
+        >
+
+        <p v-if="error" :id="errorId" class="field__error text-sm text-error">
+            {{ error }}
+        </p>
+    </div>
+</template>

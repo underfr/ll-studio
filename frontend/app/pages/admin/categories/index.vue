@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Category management (placeholder until issue #28). */
 definePageMeta({ layout: 'admin' })
 
 useHead({ title: 'Catégories' })
@@ -6,7 +7,7 @@ useHead({ title: 'Catégories' })
 
 <template>
     <section>
-        <AdminEnTetePage rubrique="Catégories" titre="Catégories" />
+        <AdminPageHeader section="Catégories" title="Catégories" />
 
         <div class="alert" role="note">
             <svg class="size-5 shrink-0 text-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">

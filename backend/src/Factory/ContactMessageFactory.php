@@ -4,20 +4,31 @@ declare(strict_types=1);
 
 namespace App\Factory;
 
-use App\Entity\MessageContact;
+use App\Entity\ContactMessage;
 use Zenstruck\Foundry\Persistence\PersistentObjectFactory;
 
 /**
- * @extends PersistentObjectFactory<MessageContact>
+ * Builds contact messages for the fixtures and the tests. Messages
+ * start unread and are spread over the last three months.
+ *
+ * @extends PersistentObjectFactory<ContactMessage>
  */
-final class MessageContactFactory extends PersistentObjectFactory
+final class ContactMessageFactory extends PersistentObjectFactory
 {
+    /**
+     * @return class-string entity class built by this factory
+     */
     #[\Override]
     public static function class(): string
     {
-        return MessageContact::class;
+        return ContactMessage::class;
     }
 
+    /**
+     * Default values, overridden by the attributes given to create() or with().
+     *
+     * @return array<string, mixed>
+     */
     #[\Override]
     protected function defaults(): array|callable
     {
@@ -34,7 +45,7 @@ final class MessageContactFactory extends PersistentObjectFactory
     }
 
     /**
-     * Message déjà consulté depuis le back-office.
+     * Message already opened from the back office.
      */
     public function alreadyRead(): static
     {

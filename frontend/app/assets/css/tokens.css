@@ -1,14 +1,14 @@
 /*
- * Feuille d'entrée du style (issues #66, #67 et #68).
+ * Style entry point (issues #66, #67 and #68).
  *
- * Tailwind CSS 4 et daisyUI 5 fournissent la base, les composants et leurs
- * réglages par défaut : arrondis, ombres, tailles. Seules les couleurs sont
- * propres au site, dans le thème « llstudio », reprises une à une du fichier
- * Figma « Fil rouge CDA ».
+ * Tailwind CSS 4 and daisyUI 5 provide the base, the components and their
+ * default settings: radii, shadows, sizes. Only the colors are specific to
+ * the site, in the "llstudio" theme, taken one by one from the "Fil rouge
+ * CDA" Figma file.
  */
 @import "tailwindcss";
 
-/* Aucun thème fourni par daisyUI : le thème du site est le seul chargé. */
+/* No theme provided by daisyUI: the site theme is the only one loaded. */
 @plugin "daisyui" {
     themes: false;
 }
@@ -19,30 +19,30 @@
     prefersdark: false;
     color-scheme: light;
 
-    /* Fonds : crème principal, surface teintée des panneaux, puis une teinte
-       plus soutenue que le Figma ne nomme pas. */
+    /* Backgrounds: main cream, tinted surface of the panels, then a deeper
+       tint that the Figma file does not name. */
     --color-base-100: #faf7f1;
     --color-base-200: #efe9dd;
     --color-base-300: #e4dccc;
     --color-base-content: #12100c;
 
     /*
-     * Or profond pour les actions, texte crème dessus (issue #33). L'or vif
-     * de la maquette, de luminance moyenne, ne portait bien ni l'encre ni le
-     * crème : 7,9:1 avec l'encre selon WCAG 2, mais Lc 56 seulement selon
-     * APCA, sous le seuil d'un libellé de bouton. L'or profond donne 5,7:1 et
-     * Lc 80, et son anneau de focus reste visible sur le crème.
+     * Deep gold for actions, with cream text on it (issue #33). The bright
+     * gold of the mockup, of medium luminance, carried neither ink nor cream
+     * well: 7.9:1 with ink according to WCAG 2, but only Lc 56 according to
+     * APCA, below the threshold for a button label. Deep gold gives 5.7:1
+     * and Lc 80, and its focus ring stays visible on cream.
      */
     --color-primary: #7a5e18;
     --color-primary-content: #faf7f1;
 
-    /* Or profond aussi pour les libellés et les liens (5,7:1 sur le fond). */
+    /* Deep gold for labels and links too (5.7:1 on the background). */
     --color-secondary: #7a5e18;
     --color-secondary-content: #f4f0e8;
 
     /*
-     * Or vif, réservé aux textes et aux détails posés sur fond sombre
-     * (photos, visionneuse) : 7,9:1 sur l'encre, 2,2:1 seulement sur le crème.
+     * Bright gold, reserved for text and details on a dark background
+     * (photos, lightbox): 7.9:1 on ink, only 2.2:1 on cream.
      */
     --color-accent: #c9a24b;
     --color-accent-content: #12100c;
@@ -51,10 +51,11 @@
     --color-neutral-content: #f4f0e8;
 
     /*
-     * Messages : absents du Figma, choisis dans le registre de la palette,
-     * tous au-dessus de 5:1 avec leur texte. Provisoires, à valider puis à
-     * reporter dans le Figma. L'orangé « warning » n'atteint que 3:1 sur le
-     * fond : il sert de fond aux alertes, jamais de couleur de texte.
+     * Status colors: missing from the Figma file, chosen to match the
+     * palette, all above 5:1 with their text. Provisional, to be validated
+     * then added to the Figma file. The orange "warning" only reaches 3:1 on
+     * the background: it is used as an alert background, never as a text
+     * color.
      */
     --color-info: #3e5c76;
     --color-info-content: #f4f0e8;
@@ -63,12 +64,12 @@
     --color-warning: #c0841a;
     --color-warning-content: #12100c;
 
-    /* Terracotta : erreurs et actions destructrices (5,2:1). */
+    /* Terracotta: errors and destructive actions (5.2:1). */
     --color-error: #a84e37;
     --color-error-content: #faf7f1;
 
-    /* Hors couleurs : valeurs du thème « light » de daisyUI, gardées telles
-       quelles par décision du 16/10/2026. */
+    /* Everything but colors: values of the daisyUI "light" theme, kept as
+       they are by the decision of 16 October 2026. */
     --radius-selector: 0.5rem;
     --radius-field: 0.25rem;
     --radius-box: 0.5rem;
@@ -80,31 +81,32 @@
 }
 
 /*
- * Polices du Figma. « font-sans », police par défaut de Tailwind, devient
- * Archivo ; « font-display » sert aux titres et « font-mono » aux libellés.
+ * Typefaces of the Figma file. "font-sans", the default Tailwind font,
+ * becomes Archivo; "font-display" is used for headings and "font-mono" for
+ * labels.
  */
 @theme inline {
-    --font-display: var(--police-titre);
-    --font-sans: var(--police-texte);
-    --font-mono: var(--police-ui);
+    --font-display: var(--typeface-display);
+    --font-sans: var(--typeface-body);
+    --font-mono: var(--typeface-ui);
 }
 
 /*
- * Points de rupture du site, ceux des maquettes : « tablette » à 600 px,
- * « bureau » à 900 px (variantes tablette: et bureau:). Ceux de Tailwind
- * restent disponibles ; le back-office s'appuie sur lg, à 1024 px.
+ * Site breakpoints, those of the mockups: "tablet" at 600 px, "desktop" at
+ * 900 px (tablet: and desktop: variants). The Tailwind ones remain
+ * available; the back office relies on lg, at 1024 px.
  *
- * Défilement du bandeau des univers de l'accueil (animate-defilement). La
- * piste contient deux fois la liste : translater de la moitié exacte, plus la
- * moitié de l'écart entre deux mots, reboucle sans saut.
+ * Scrolling of the home page category marquee (animate-marquee). The track
+ * holds the list twice: translating by exactly half, plus half the gap
+ * between two words, loops without a jump.
  */
 @theme {
-    --breakpoint-tablette: 600px;
-    --breakpoint-bureau: 900px;
+    --breakpoint-tablet: 600px;
+    --breakpoint-desktop: 900px;
 
-    --animate-defilement: defilement 38s linear infinite;
+    --animate-marquee: marquee 38s linear infinite;
 
-    @keyframes defilement {
+    @keyframes marquee {
         from {
             transform: translateX(0);
         }
@@ -116,10 +118,10 @@
 }
 
 /*
- * Surtitre : Space Mono en capitales espacées, en or profond. Il annonce la
- * rubrique au-dessus des titres, sur toutes les pages.
+ * Eyebrow: Space Mono in spaced capitals, in deep gold. It announces the
+ * section above the headings, on every page.
  */
-@utility surtitre {
+@utility eyebrow {
     color: var(--color-secondary);
     font-family: var(--font-mono);
     font-size: 0.6875rem;
@@ -128,17 +130,17 @@
 }
 
 /*
- * Familles typographiques du Figma, reprises par @theme ci-dessus.
+ * Font stacks of the Figma file, used by @theme above.
  */
 :root {
-    --police-titre: "Cormorant Garamond", garamond, georgia, "Times New Roman", serif;
-    --police-ui: "Space Mono", ui-monospace, sfmono-regular, menlo, monospace;
-    --police-texte: Archivo, system-ui, -apple-system, "Segoe UI", helvetica, sans-serif;
+    --typeface-display: "Cormorant Garamond", garamond, georgia, "Times New Roman", serif;
+    --typeface-ui: "Space Mono", ui-monospace, sfmono-regular, menlo, monospace;
+    --typeface-body: Archivo, system-ui, -apple-system, "Segoe UI", helvetica, sans-serif;
 }
 
 /*
- * Règles globales dans les couches de Tailwind : hors couche, elles
- * l'emporteraient sur les classes utilitaires et les composants daisyUI.
+ * Global rules inside Tailwind layers: outside a layer, they would win over
+ * utility classes and daisyUI components.
  */
 @layer base {
     html {
@@ -175,9 +177,9 @@
     }
 
     /*
-     * Anneau de focus commun aux éléments que daisyUI ne stylise pas (liens,
-     * tuiles) : 5,7:1 sur le crème, 5:1 sur la surface teintée. Sur une
-     * photo, les éléments le passent en crème (focus-visible:outline-*).
+     * Shared focus ring for the elements daisyUI does not style (links,
+     * tiles): 5.7:1 on cream, 5:1 on the tinted surface. On a photo, the
+     * elements switch it to cream (focus-visible:outline-*).
      */
     :focus-visible {
         outline: 2px solid var(--color-secondary);
@@ -186,8 +188,8 @@
 }
 
 @layer components {
-    /* Lien d'évitement : visible uniquement quand il reçoit le focus clavier. */
-    .lien-evitement {
+    /* Skip link: only visible when it receives keyboard focus. */
+    .skip-link {
         position: absolute;
         z-index: 100;
         top: 0.5rem;
@@ -205,7 +207,7 @@
         transition: transform 160ms ease;
     }
 
-    .lien-evitement:focus {
+    .skip-link:focus {
         transform: translateY(0);
     }
 }

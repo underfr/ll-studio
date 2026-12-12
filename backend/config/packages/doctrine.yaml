@@ -14,8 +14,8 @@ doctrine:
             Doctrine\DBAL\Platforms\PostgreSQLPlatform: identity
         auto_mapping: true
         filters:
-            # Désactivé par défaut, donc invisible en console : seules les
-            # requêtes HTTP l'activent, via VisibleContentFilterListener.
+            # Disabled by default, hence invisible in the console: only HTTP
+            # requests enable it, through VisibleContentFilterListener.
             app_visible_content:
                 class: App\Doctrine\Filter\VisibleContentFilter
                 enabled: false

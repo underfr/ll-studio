@@ -2,26 +2,30 @@
 import type { NuxtError } from '#app'
 
 /**
- * Écran d'erreur du site public.
+ * Error screen of the public site.
  *
- * Nuxt rend ce composant à la place d'app.vue : sans <NuxtLayout> explicite,
- * la page perdrait l'en-tête, le pied de page et le lien d'évitement, et
- * sortirait de la charte au moment précis où le visiteur est déjà perdu.
+ * Nuxt renders this component instead of app.vue: without an explicit
+ * <NuxtLayout>, the page would lose the header, the footer and the skip
+ * link, and would leave the site's look at the very moment the visitor is
+ * already lost.
  */
-const props = defineProps<{ error: NuxtError }>()
+const props = defineProps<{
+    /** Error raised by Nuxt or by a page through createError(). */
+    error: NuxtError
+}>()
 
-const estIntrouvable = computed(() => props.error.statusCode === 404)
+const isNotFound = computed(() => props.error.statusCode === 404)
 
-const titre = computed(() => estIntrouvable.value
+const title = computed(() => isNotFound.value
     ? "Cette page n'existe pas."
     : "Quelque chose s'est mal passé.")
 
 /*
- * Le texte affiché vient de `data.detail`, que nos propres createError
- * renseignent. Le statusMessage de Nuxt n'est volontairement pas utilisé :
- * sur une route inconnue il vaut « Page not found: /le-chemin-demandé »,
- * en anglais et en renvoyant au visiteur ce qu'il a tapé. Tout le reste
- * retombe sur une phrase fixe, pour ne jamais exposer d'interne.
+ * The displayed text comes from `data.detail`, which our own createError
+ * calls fill. The Nuxt statusMessage is deliberately not used: on an unknown
+ * route it reads "Page not found: /the-requested-path", in English and
+ * echoing back what the visitor typed. Everything else falls back to a fixed
+ * sentence, so that nothing internal is ever exposed.
  */
 const message = computed(() => {
     const detail = (props.error.data as { detail?: string } | undefined)?.detail
@@ -30,48 +34,50 @@ const message = computed(() => {
         return detail
     }
 
-    return estIntrouvable.value
+    return isNotFound.value
         ? "Cette adresse ne correspond à aucune page du site."
         : "Le serveur n'a pas pu répondre. Vous pouvez réessayer dans un instant."
 })
 
 useHead(() => ({
-    title: estIntrouvable.value ? 'Page introuvable' : 'Erreur',
-    // Une page d'erreur n'a rien à faire dans un index de moteur de recherche.
+    title: isNotFound.value ? 'Page introuvable' : 'Erreur',
+    // An error page has no place in a search engine index.
     meta: [{ name: 'robots', content: 'noindex' }],
 }))
 
-/*
- * clearError sort de l'état d'erreur avant de naviguer. Des ancres simples et
- * non des <NuxtLink> : le gestionnaire de clic interne du composant navigue de
- * son côté et laisse l'écran d'erreur monté, l'adresse changeait sans que la
- * page change. L'attribut href reste réel, donc le lien s'ouvre dans un nouvel
- * onglet et s'annonce correctement aux technologies d'assistance.
+/**
+ * Leaves the error state, then navigates to the given path.
+ *
+ * Plain anchors are used, not <NuxtLink>: the component's internal click
+ * handler navigates on its own and leaves the error screen mounted, so the
+ * address changed while the page did not. The href attribute stays real, so
+ * the link opens in a new tab and is announced correctly to assistive
+ * technologies.
  */
-async function quitter(chemin: string): Promise<void> {
-    await clearError({ redirect: chemin })
+async function leave(path: string): Promise<void> {
+    await clearError({ redirect: path })
 }
 </script>
 
 <template>
     <NuxtLayout>
-        <section class="erreur mx-auto max-w-360 px-5.5 py-24 bureau:px-10">
-            <p class="section__kicker surtitre">Erreur {{ error.statusCode }}</p>
+        <section class="error-page mx-auto max-w-360 px-5.5 py-24 desktop:px-10">
+            <p class="section__kicker eyebrow">Erreur {{ error.statusCode }}</p>
 
-            <h1 class="erreur__titre mt-4 max-w-[16ch] font-display text-[clamp(40px,7vw,76px)] tracking-[-1px]">{{ titre }}</h1>
+            <h1 class="error-page__title mt-4 max-w-[16ch] font-display text-[clamp(40px,7vw,76px)] tracking-[-1px]">{{ title }}</h1>
 
-            <p class="erreur__message mt-6 max-w-[48ch] text-base-content/70">{{ message }}</p>
+            <p class="error-page__message mt-6 max-w-[48ch] text-base-content/70">{{ message }}</p>
 
             <div class="mt-10 flex flex-wrap items-center gap-x-7 gap-y-4">
-                <a href="/" class="bouton btn btn-primary" @click.prevent="quitter('/')">
+                <a href="/" class="button btn btn-primary" @click.prevent="leave('/')">
                     Retour à l'accueil
                 </a>
 
                 <a
-                    v-if="estIntrouvable"
-                    href="/galerie"
-                    class="section__report link link-hover link-secondary font-mono text-xs uppercase tracking-wider"
-                    @click.prevent="quitter('/galerie')"
+                    v-if="isNotFound"
+                    href="/gallery"
+                    class="section__link link link-hover link-secondary font-mono text-xs uppercase tracking-wider"
+                    @click.prevent="leave('/gallery')"
                 >
                     Voir la galerie
                 </a>

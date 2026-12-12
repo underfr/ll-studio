@@ -1,17 +1,20 @@
 /**
- * Formes renvoyées par l'API Platform du back.
+ * Shapes returned by the API Platform back end.
  *
- * Les collections sortent en JSON-LD 1.1 : les clés sont « member » et
- * « totalItems », sans le préfixe « hydra: » des versions précédentes.
+ * Collections come out as JSON-LD 1.1: the keys are "member" and
+ * "totalItems", without the "hydra:" prefix of earlier versions.
  */
 
-export interface RessourceJsonLd {
+/** Fields shared by every JSON-LD resource. */
+export interface JsonLdResource {
+    /** IRI of the resource, e.g. "/api/photos/12". Stable key for v-for. */
     '@id': string
+    /** Resource short name, e.g. "Photo" or "ContactMessage". */
     '@type': string
 }
 
-/** Liens de pagination exposés sous la clé « view ». */
-export interface VueCollection {
+/** Pagination links exposed under the "view" key. */
+export interface CollectionView {
     '@id': string
     first?: string
     last?: string
@@ -19,86 +22,101 @@ export interface VueCollection {
     next?: string
 }
 
-export interface CollectionJsonLd<T> extends RessourceJsonLd {
+/** Paginated JSON-LD collection. */
+export interface JsonLdCollection<T> extends JsonLdResource {
+    /** Total number of items across all pages, not only this page. */
     totalItems: number
+    /** Items of the current page. */
     member: T[]
-    view?: VueCollection
+    /** Absent when the collection fits on a single page. */
+    view?: CollectionView
 }
 
-export interface Categorie extends RessourceJsonLd {
+/** Thematic category, used as a filter on the gallery and the albums page. */
+export interface Category extends JsonLdResource {
     id: number
+    /** Displayed name, in French. */
     name: string
+    /** Value of the `?category=` query parameter. */
     slug: string
-    /** Absent quand la catégorie est imbriquée dans une photo ou un album. */
+    /** Absent when the category is nested in a photo or an album. */
     photoCount?: number
 }
 
-export interface Photo extends RessourceJsonLd {
+/** Photograph, as listed by GET /api/photos or nested in an album. */
+export interface Photo extends JsonLdResource {
     id: number
     title: string
+    /** Alternative text, always present: the API requires it. */
     alt: string
-    /** Nom du fichier sur le disque du serveur, sans son dossier. */
+    /** Name of the file on the server disk, without its folder. */
     filePath: string
-    /** Chemin public de l'image, relatif à l'origine de l'API. */
+    /** Public path of the image, relative to the API origin: see mediaUrl(). */
     contentUrl: string
-    /** Absente de la couverture d'album, qui ne porte qu'un extrait des champs. */
+    /** Absent from an album cover, which only carries a subset of the fields. */
     description?: string
     visible?: boolean
     createdAt?: string
-    category?: Categorie
-    /** Renvoyés uniquement par GET /api/photos/{id}. */
+    category?: Category
+    /** Only returned by GET /api/photos/{id}. */
     albums?: string[]
     owner?: string
 }
 
-export interface Album extends RessourceJsonLd {
+/** Photographic series. */
+export interface Album extends JsonLdResource {
     id: number
     title: string
+    /** Identifier used in the public URL /albums/{slug}. */
     slug: string
     description: string | null
     visible: boolean
     createdAt: string
-    category: Categorie
-    /** Absente tant qu'aucune photo de couverture n'a été choisie. */
+    category: Category
+    /** Absent as long as no cover photo has been chosen. */
     coverPhoto?: Photo
+    /** Number of photos the caller is allowed to see. */
     photoCount: number
-    /** Renvoyées uniquement par GET /api/albums/{id}. */
+    /** Only returned by GET /api/albums/{id}. */
     photos?: Photo[]
 }
 
-export interface Message extends RessourceJsonLd {
+/** Message received through the contact form (/api/contact_messages). */
+export interface ContactMessage extends JsonLdResource {
     id: number
     name: string
     email: string
     subject: string
     message: string
+    /** True once the message has been opened in the back office. */
     read: boolean
     createdAt: string
 }
 
-/** Compte du back-office, tel que le renvoie GET /api/me. */
-export interface Compte extends RessourceJsonLd {
+/** Back office account, as returned by GET /api/me. */
+export interface Account extends JsonLdResource {
     id: number
     email: string
     firstName: string
     lastName: string
     fullName: string
-    /** Présents pour un administrateur, masqués par l'API aux autres comptes. */
+    /** Present for an administrator, hidden by the API from other accounts. */
     roles?: string[]
     createdAt: string
 }
 
-/** Corps d'erreur renvoyé par l'API, aussi bien Hydra que Problem Details. */
-export interface ErreurApi {
+/** Error body returned by the API, either Hydra or Problem Details. */
+export interface ApiError {
     status?: number
     title?: string
     detail?: string
     description?: string
+    /** Validation errors, one per invalid field. */
     violations?: Array<{ propertyPath: string, message: string }>
 }
 
 /**
- * Paramètres de requête acceptés par les collections : filtres de recherche,
- * pagination et tri mis en place à l'issue #7.
+ * Query parameters accepted by collections: search filters, pagination and
+ * sorting set up in issue #7. Empty values are dropped from the query string.
  */
-export type ParametresCollection = Record<string, string | number | boolean | undefined>
+export type CollectionParams = Record<string, string | number | boolean | undefined>
