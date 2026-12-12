@@ -55,10 +55,10 @@ final class ContactMessageTest extends FunctionalTestCase
         yield 'invalid address' => [['email' => 'not-an-address'], 'email', 'Cette adresse e-mail n’est pas valide.'];
         yield 'no subject' => [['subject' => ''], 'subject', 'Merci d’indiquer un sujet.'];
         yield 'empty message' => [['message' => ''], 'message', 'Le message ne peut pas être vide.'];
-        yield '9-character message' => [['message' => str_repeat('a', 9)], 'message', 'Cette chaîne est trop courte. Elle doit avoir au minimum 10 caractères.'];
-        yield '5001-character message' => [['message' => str_repeat('a', 5001)], 'message', 'Cette chaîne est trop longue. Elle doit avoir au maximum 5000 caractères.'];
-        yield '101-character name' => [['name' => str_repeat('a', 101)], 'name', 'Cette chaîne est trop longue. Elle doit avoir au maximum 100 caractères.'];
-        yield '151-character subject' => [['subject' => str_repeat('a', 151)], 'subject', 'Cette chaîne est trop longue. Elle doit avoir au maximum 150 caractères.'];
+        yield '9-character message' => [['message' => str_repeat('a', 9)], 'message', 'Cette chaîne est trop courte. Elle doit contenir au minimum 10 caractères.'];
+        yield '5001-character message' => [['message' => str_repeat('a', 5001)], 'message', 'Cette chaîne est trop longue. Elle doit contenir au maximum 5000 caractères.'];
+        yield '101-character name' => [['name' => str_repeat('a', 101)], 'name', 'Cette chaîne est trop longue. Elle doit contenir au maximum 100 caractères.'];
+        yield '151-character subject' => [['subject' => str_repeat('a', 151)], 'subject', 'Cette chaîne est trop longue. Elle doit contenir au maximum 150 caractères.'];
     }
 
     /**

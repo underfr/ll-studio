@@ -153,7 +153,7 @@ final class PhotoTest extends FunctionalTestCase
     {
         yield 'no file' => [[], false, 'imageFile', 'Une photo doit être accompagnée de son fichier image.'];
         yield 'no title' => [['title' => ''], true, 'title', 'Cette valeur ne doit pas être vide.'];
-        yield '121-character title' => [['title' => str_repeat('a', 121)], true, 'title', 'Cette chaîne est trop longue. Elle doit avoir au maximum 120 caractères.'];
+        yield '121-character title' => [['title' => str_repeat('a', 121)], true, 'title', 'Cette chaîne est trop longue. Elle doit contenir au maximum 120 caractères.'];
         yield 'no alternative text' => [['alt' => ''], true, 'alt', "Le texte alternatif est obligatoire pour l'accessibilité."];
         yield 'no category' => [['category' => null], true, 'category', 'Une photo doit appartenir à une catégorie.'];
     }

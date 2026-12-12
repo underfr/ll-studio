@@ -48,7 +48,7 @@ final class AlbumTest extends FunctionalTestCase
         yield 'slug with capitals and spaces' => [['slug' => 'Puy Du Fou'], 'slug', 'Le slug ne peut contenir que des minuscules, des chiffres et des tirets.'];
         yield 'slug already in use' => [['slug' => 'already-taken'], 'slug', 'Ce slug est déjà utilisé par un autre album.'];
         yield 'no category' => [['category' => null], 'category', 'Un album doit appartenir à une catégorie.'];
-        yield '121-character title' => [['title' => str_repeat('a', 121)], 'title', 'Cette chaîne est trop longue. Elle doit avoir au maximum 120 caractères.'];
+        yield '121-character title' => [['title' => str_repeat('a', 121)], 'title', 'Cette chaîne est trop longue. Elle doit contenir au maximum 120 caractères.'];
     }
 
     /**
