@@ -297,7 +297,7 @@ final class AuthenticationTest extends FunctionalTestCase
     /** Replaces the client's cookie, to replay an old token. */
     private function presentRefreshToken(Client $client, string $token): void
     {
-        $client->getKernelBrowser()->getCookieJar()->set(new BrowserCookie('refresh_token', $token, null, '/api/token'));
+        $client->getKernelBrowser()->getCookieJar()->set(new BrowserCookie('refresh_token', $token, null, '/api/token', 'localhost'));
     }
 
     /** Locks out an identifier and returns the client used to do it. */

@@ -33,9 +33,9 @@ final class AccountTest extends FunctionalTestCase
     public static function invalidAccounts(): iterable
     {
         yield 'address already in use' => [['email' => 'admin@ll-studio.test'], 'email', 'Un compte existe déjà avec cette adresse e-mail.'];
-        yield 'invalid address' => [['email' => 'not-an-address'], 'email', 'Cette valeur n\'est pas une adresse email valide.'];
+        yield 'invalid address' => [['email' => 'not-an-address'], 'email', 'Cette valeur n\'est pas une adresse e-mail valide.'];
         yield 'no password' => [['plainPassword' => null], 'plainPassword', 'Cette valeur ne doit pas être vide.'];
-        yield '7-character password' => [['plainPassword' => 'Short!7'], 'plainPassword', 'Cette chaîne est trop courte. Elle doit avoir au minimum 8 caractères.'];
+        yield '7-character password' => [['plainPassword' => 'Short!7'], 'plainPassword', 'Cette chaîne est trop courte. Elle doit contenir au minimum 8 caractères.'];
         yield 'no first name' => [['firstName' => ''], 'firstName', 'Cette valeur ne doit pas être vide.'];
     }
 

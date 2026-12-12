@@ -48,7 +48,7 @@
         "symfony/web-link": "8.1.*",
         "symfony/yaml": "8.1.*",
         "twig/extra-bundle": "^2.12|^3.0",
-        "twig/twig": "^2.12|^3.0",
+        "twig/twig": "^2.12|^3.31.1",
         "vich/uploader-bundle": "^2.10"
     },
     "config": {
@@ -93,7 +93,16 @@
         ],
         "post-update-cmd": [
             "@auto-scripts"
+        ],
+        "phpstan": "phpstan analyse --memory-limit=1G",
+        "back-end-audit": [
+            "@composer audit --abandoned=report",
+            "@phpstan"
         ]
+    },
+    "scripts-descriptions": {
+        "phpstan": "Static analysis of src/ with PHPStan (see phpstan.dist.neon).",
+        "back-end-audit": "Security advisories of the locked dependencies, then PHPStan. Abandoned packages are reported without failing: doctrine/common comes from API Platform."
     },
     "conflict": {
         "symfony/symfony": "*"
@@ -106,6 +115,9 @@
     },
     "require-dev": {
         "doctrine/doctrine-fixtures-bundle": "^4.3",
+        "phpstan/phpstan": "^2.4",
+        "phpstan/phpstan-doctrine": "^2.1",
+        "phpstan/phpstan-symfony": "^2.1",
         "phpunit/phpunit": "^13.2",
         "symfony/browser-kit": "8.1.*",
         "symfony/css-selector": "8.1.*",
