@@ -213,12 +213,12 @@ Source: `security` attributes of the `#[ApiResource]` declarations, `ContentVote
 | ID | Rule | Source |
 |---|---|---|
 | RG-LBX-01 | The lightbox opens on the chosen photo and shows the image with its alternative text, its category if there is one, its title, its description if there is one, and an « i / n » counter. | `AppLightbox` |
-| RG-LBX-02 | The previous or next photo is reached with the buttons or the keyboard arrow keys. Navigation wraps around: the first photo comes after the last one, and the last one before the first. | `AppLightbox` (navigation) |
+| RG-LBX-02 | The previous or next photo is reached with the buttons or the keyboard arrow keys. Navigation wraps around: the first photo comes after the last one, and the last one before the first. | `AppLightbox`, `move()` |
 | RG-LBX-03 | The navigation buttons are absent when there is only one photo. | `AppLightbox` |
-| RG-LBX-04 | The lightbox closes with the close button, the Escape key or a click outside the photo. A click on the photo, its caption or a control does not close it. | `AppLightbox` (click handler) |
+| RG-LBX-04 | The lightbox closes with the close button, the Escape key or a click outside the photo. A click on the photo, its caption or a control does not close it. | `AppLightbox`, `onClick()` |
 | RG-LBX-05 | On opening, focus moves to the close button. It stays trapped while the lightbox is open and returns to where it came from on close. The page does not scroll while the lightbox is open. | `AppLightbox` |
 | RG-LBX-06 | The lightbox is an accessible modal dialog: `role="dialog"`, `aria-modal="true"`, labeled « Photographie : <titre> » (photograph, followed by the title). | `AppLightbox` |
-| RG-LBX-07 | The photos next to the one displayed are preloaded. | `AppLightbox` (preloading) |
+| RG-LBX-07 | The photos next to the one displayed are preloaded. | `AppLightbox`, `preloadNeighbours()` |
 
 ## 15. Tiles, cards and media (RG-TUI)
 

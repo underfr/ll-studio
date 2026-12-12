@@ -344,7 +344,7 @@ On the reference data set described in section 5, after the fixtures have been r
 | CT-E2E-09 | RG-SER-01 | `/albums`, Voiture filter, Animaux filter | 2 albums; 1; empty state | P1 |
 | CT-E2E-10 | RG-SER-02, RG-SER-03, RG-SER-08 | Puy du Fou 2024 card, then « Retour aux albums » | album page, « 6 photos », 6 tiles, tab title; back on `/albums` | P1 |
 | CT-E2E-11 | RG-VIS-01 | Visit of every public page | neither of the two hidden photo titles appears | P0 |
-| CT-E2E-12 | RG-SER-05, RG-ERR-01, RG-ERR-04 | Album page with an unknown slug (`/albums/<unknown slug>`), then « Retour à l'accueil » | 404, branded page with « Cette série n'existe pas. »; lands on the home page | P1 |
+| CT-E2E-12 | RG-SER-05, RG-ERR-01, RG-ERR-04 | Album page with an unknown slug (`/albums/missing`), then « Retour à l'accueil » | 404, branded page with « Cette série n'existe pas. »; lands on the home page | P1 |
 | CT-E2E-13 | RG-ERR-02 | Unknown address | 404, generic message, address not displayed back | P1 |
 | CT-E2E-14 | RG-SER-07 | Request to `/gallery/puy-du-fou-2024` without following the redirect | 301 to `/albums/puy-du-fou-2024` | P1 |
 | CT-E2E-15 | RG-IDX-01, RG-IDX-02 | `robots.txt`; tab titles and language | `Disallow: /admin`; titles ending with « · LL Studio », `lang="fr"` | P2 |
