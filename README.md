@@ -255,7 +255,7 @@ Warning: the Cypress suite reloads the fixtures, which resets the development da
 
 ## Continuous integration
 
-The [CI workflow](.github/workflows/ci.yml) runs on every push and pull request: Composer validation, `lint:container`, `lint:yaml` and PHPStan on the API, production build of the front end, audit of the PHP and JavaScript dependencies, and the test suites when the branch contains them. Results are on the [Actions page](https://github.com/underfr/ll-studio/actions/workflows/ci.yml).
+The [CI workflow](.github/workflows/ci.yml) runs on every push, on the pull requests to `main` and `tests`, and every Monday: Composer validation, `lint:container`, `lint:yaml` and PHPStan on the API, production build of the front end, audit of the PHP and JavaScript dependencies, the test suites when the branch contains them, and a build of the production stack checked by a smoke test over HTTPS. Results are on the [Actions page](https://github.com/underfr/ll-studio/actions/workflows/ci.yml).
 
 ## Deployment
 

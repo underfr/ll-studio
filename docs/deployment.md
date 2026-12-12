@@ -2,7 +2,7 @@
 
 How LL Studio is checked, built and run in production: the continuous integration (issue #37), the production stack (issue #36) and the procedure to install, update and restore it on a server (issue #38).
 
-Day-to-day operations that do not depend on the environment, such as creating the administrator account, are described in [exploitation.md](exploitation.md).
+Day-to-day operations that do not depend on the environment, such as creating the administrator account, are described in [operations.md](operations.md).
 
 ## Production architecture
 
@@ -199,7 +199,7 @@ The demonstration fixtures are never loaded in production: the bundle that loads
 dc exec php bin/console app:create-admin
 ```
 
-The command asks for the e-mail address, the first and last names, then the password twice, hidden. It needs an interactive terminal: no `-T` option. See [exploitation.md](exploitation.md) for its rules.
+The command asks for the e-mail address, the first and last names, then the password twice, hidden. It needs an interactive terminal: no `-T` option. See [operations.md](operations.md) for its rules.
 
 ### 8. Check
 
