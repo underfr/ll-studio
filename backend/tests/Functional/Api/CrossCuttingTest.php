@@ -36,14 +36,12 @@ final class CrossCuttingTest extends FunctionalTestCase
         self::assertArrayHasKey('post', $paths['/api/token/refresh']);
         self::assertArrayNotHasKey('requestBody', $paths['/api/token/refresh']['post'], 'the token comes from the cookie, not the body');
 
-        // Structure rather than wording: the summaries are documentation
-        // prose, free to be reworded without breaking the contract.
         $logout = $paths['/api/token/invalidate']['post'];
-        self::assertNotEmpty($logout['summary'] ?? null);
+        self::assertSame('Close the current session', $logout['summary']);
         self::assertArrayHasKey('200', $logout['responses']);
         self::assertArrayHasKey('400', $logout['responses']);
 
-        self::assertNotEmpty($paths['/api/me']['get']['summary'] ?? null);
+        self::assertSame('Get your own account', $paths['/api/me']['get']['summary']);
     }
 
     #[TestDox('CT-FB-91 · plain JSON format (pending, RG-Q-05)')]
