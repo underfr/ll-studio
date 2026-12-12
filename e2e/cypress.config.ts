@@ -2,11 +2,11 @@ import { execSync } from 'node:child_process'
 import { defineConfig } from 'cypress'
 
 /*
- * Tests de bout en bout (plan de tests, section 4.3).
+ * End-to-end tests (test plan, section 4.3).
  *
- * Ils tournent sur la machine hôte et non dans un conteneur : l'image du front
- * est en Alpine, où Cypress ne s'exécute pas, et un navigateur conteneurisé
- * n'atteindrait pas l'API sur localhost:8000. La pile Docker doit être démarrée.
+ * They run on the host machine and not in a container: the front-end image is
+ * Alpine based, where Cypress does not run, and a containerised browser would
+ * not reach the API on localhost:8000. The Docker stack must be started.
  */
 export default defineConfig({
     e2e: {
@@ -15,16 +15,16 @@ export default defineConfig({
         supportFile: 'cypress/support/e2e.ts',
         viewportWidth: 1280,
         viewportHeight: 800,
-        // Le serveur de développement compile une page à sa première visite.
+        // The development server compiles a page on its first visit.
         defaultCommandTimeout: 10_000,
         pageLoadTimeout: 60_000,
         video: false,
-        // Configuration publique, lue par Cypress.expose().
+        // Public configuration, read by Cypress.expose().
         expose: {
             apiUrl: 'http://localhost:8000',
         },
-        // Valeurs sensibles, lues par cy.env() : compte de démonstration créé
-        // par les fixtures. Surchargeables par CYPRESS_ADMIN_EMAIL et
+        // Sensitive values, read by cy.env(): demo account created by the
+        // fixtures. Can be overridden by CYPRESS_ADMIN_EMAIL and
         // CYPRESS_ADMIN_PASSWORD.
         env: {
             adminEmail: 'admin@ll-studio.test',
@@ -32,15 +32,15 @@ export default defineConfig({
         },
         setupNodeEvents(on) {
             /*
-             * Jeu de référence rechargé une fois avant la campagne (décision
-             * D2 du plan) : cela efface la base de développement, qui ne doit
-             * donc contenir que les fixtures. Les parcours ne modifient
-             * aucune donnée, un seul rechargement suffit.
+             * Reference data set reloaded once before the campaign (decision
+             * D2 of the plan): this wipes the development database, which
+             * must therefore only hold the fixtures. The journeys change no
+             * data, a single reload is enough.
              *
-             * Les compteurs du limiteur de connexion sont aussi remis à zéro
-             * (RG-AUTH-06) : plusieurs campagnes à la suite dépasseraient
-             * sinon le seuil de tentatives par adresse, et les parcours qui
-             * se connectent échoueraient en 429 selon ce qui a tourné avant.
+             * The login rate limiter counters are reset too (RG-AUTH-06):
+             * several campaigns in a row would otherwise exceed the attempt
+             * threshold per address, and the journeys that log in would fail
+             * with a 429 depending on what ran before.
              */
             on('before:run', () => {
                 const console = 'docker compose -f ../docker/docker-compose.yml exec -T php php bin/console'

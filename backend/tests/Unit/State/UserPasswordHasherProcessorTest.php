@@ -14,37 +14,41 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class UserPasswordHasherProcessorTest extends TestCase
 {
-    #[TestDox('CT-UB-11 · le mot de passe transmis est haché puis oublié')]
-    public function testMotDePasseHacheEtOublie(): void
+    #[TestDox('CT-UB-11 · the submitted password is hashed, then forgotten')]
+    public function testPasswordHashedAndForgotten(): void
     {
-        $user = (new User())->setPlainPassword('secret-en-clair');
-        $hacheur = $this->createMock(UserPasswordHasherInterface::class);
-        $hacheur->expects(self::once())->method('hashPassword')->with($user, 'secret-en-clair')->willReturn('empreinte');
+        $user = (new User())->setPlainPassword('plain-secret');
+        $hasher = $this->createMock(UserPasswordHasherInterface::class);
+        $hasher->expects(self::once())->method('hashPassword')->with($user, 'plain-secret')->willReturn('hash');
 
-        (new UserPasswordHasherProcessor($this->persistance(), $hacheur))->process($user, new Patch());
+        (new UserPasswordHasherProcessor($this->persistence(), $hasher))->process($user, new Patch());
 
-        self::assertSame('empreinte', $user->getPassword());
+        self::assertSame('hash', $user->getPassword());
         self::assertNull($user->getPlainPassword());
     }
 
-    #[TestDox('CT-UB-11 · sans mot de passe transmis, l\'ancien est conservé')]
-    public function testSansMotDePasseRienNeChange(): void
+    #[TestDox('CT-UB-11 · without a submitted password, the former one is kept')]
+    public function testWithoutPasswordNothingChanges(): void
     {
-        $user = (new User())->setPassword('ancienne-empreinte');
-        $hacheur = $this->createMock(UserPasswordHasherInterface::class);
-        $hacheur->expects(self::never())->method('hashPassword');
+        $user = (new User())->setPassword('former-hash');
+        $hasher = $this->createMock(UserPasswordHasherInterface::class);
+        $hasher->expects(self::never())->method('hashPassword');
 
-        (new UserPasswordHasherProcessor($this->persistance(), $hacheur))->process($user, new Patch());
+        (new UserPasswordHasherProcessor($this->persistence(), $hasher))->process($user, new Patch());
 
-        self::assertSame('ancienne-empreinte', $user->getPassword());
+        self::assertSame('former-hash', $user->getPassword());
     }
 
-    /** @return ProcessorInterface<User, User> */
-    private function persistance(): ProcessorInterface
+    /**
+     * Decorated persistence processor, reduced to returning what it receives.
+     *
+     * @return ProcessorInterface<User, User>
+     */
+    private function persistence(): ProcessorInterface
     {
-        $persistance = $this->createStub(ProcessorInterface::class);
-        $persistance->method('process')->willReturnArgument(0);
+        $persistence = $this->createStub(ProcessorInterface::class);
+        $persistence->method('process')->willReturnArgument(0);
 
-        return $persistance;
+        return $persistence;
     }
 }

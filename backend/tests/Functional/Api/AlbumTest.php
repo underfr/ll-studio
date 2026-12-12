@@ -15,27 +15,27 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
 
 /**
- * Séries, règles RG-ALB.
+ * Albums (photo series), business rules RG-ALB.
  */
 final class AlbumTest extends FunctionalTestCase
 {
     private Client $admin;
 
-    private Category $categorie;
+    private Category $category;
 
     #[\Override]
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->categorie = CategoryFactory::createOne();
-        $this->admin = $this->connecte(UserFactory::new()->admin()->create());
+        $this->category = CategoryFactory::createOne();
+        $this->admin = $this->loggedIn(UserFactory::new()->admin()->create());
     }
 
-    #[TestDox('CT-FB-50 · une série valide est créée')]
-    public function testCreationValide(): void
+    #[TestDox('CT-FB-50 · a valid album is created')]
+    public function testValidCreation(): void
     {
-        $this->creer([]);
+        $this->create([]);
 
         self::assertResponseStatusCodeSame(201);
     }
@@ -43,154 +43,156 @@ final class AlbumTest extends FunctionalTestCase
     /**
      * @return iterable<string, array{array<string, mixed>, string, string}>
      */
-    public static function seriesInvalides(): iterable
+    public static function invalidAlbums(): iterable
     {
-        yield 'slug avec majuscules et espaces' => [['slug' => 'Puy Du Fou'], 'slug', 'Le slug ne peut contenir que des minuscules, des chiffres et des tirets.'];
-        yield 'slug déjà utilisé' => [['slug' => 'deja-pris'], 'slug', 'Ce slug est déjà utilisé par un autre album.'];
-        yield 'sans catégorie' => [['category' => null], 'category', 'Un album doit appartenir à une catégorie.'];
-        yield 'titre de 121 caractères' => [['title' => str_repeat('a', 121)], 'title', 'Cette chaîne est trop longue. Elle doit avoir au maximum 120 caractères.'];
+        yield 'slug with capitals and spaces' => [['slug' => 'Puy Du Fou'], 'slug', 'Le slug ne peut contenir que des minuscules, des chiffres et des tirets.'];
+        yield 'slug already in use' => [['slug' => 'already-taken'], 'slug', 'Ce slug est déjà utilisé par un autre album.'];
+        yield 'no category' => [['category' => null], 'category', 'Un album doit appartenir à une catégorie.'];
+        yield '121-character title' => [['title' => str_repeat('a', 121)], 'title', 'Cette chaîne est trop longue. Elle doit avoir au maximum 120 caractères.'];
     }
 
     /**
-     * @param array<string, mixed> $surcharge
+     * @param array<string, mixed> $overrides
      */
-    #[DataProvider('seriesInvalides')]
-    #[TestDox('CT-FB-50 · $_dataName : refus sur le champ $champ')]
-    public function testCreationInvalide(array $surcharge, string $champ, string $message): void
+    #[DataProvider('invalidAlbums')]
+    #[TestDox('CT-FB-50 · $_dataName: refused on the $field field')]
+    public function testInvalidCreation(array $overrides, string $field, string $message): void
     {
-        AlbumFactory::createOne(['slug' => 'deja-pris']);
+        AlbumFactory::createOne(['slug' => 'already-taken']);
 
-        $reponse = $this->creer($surcharge);
+        $response = $this->create($overrides);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertContains($message, self::violations($reponse)[$champ] ?? []);
+        self::assertContains($message, self::violations($response)[$field] ?? []);
     }
 
-    #[TestDox('CT-FB-51 · transmettre les photos remplace la composition, sans la compléter')]
-    public function testCompositionRemplacee(): void
+    #[TestDox('CT-FB-51 · sending the photos replaces the composition, without adding to it')]
+    public function testCompositionReplaced(): void
     {
-        [$une, $deux, $trois] = PhotoFactory::createMany(3);
-        $serie = AlbumFactory::createOne(['photos' => [$une, $deux]]);
+        [$one, $two, $three] = PhotoFactory::createMany(3);
+        $album = AlbumFactory::createOne(['photos' => [$one, $two]]);
 
-        $this->patch($this->admin, '/api/albums/'.$serie->getId(), ['photos' => ['/api/photos/'.$trois->getId()]]);
+        $this->patch($this->admin, '/api/albums/'.$album->getId(), ['photos' => ['/api/photos/'.$three->getId()]]);
         self::assertResponseStatusCodeSame(200);
 
-        $detail = $this->admin->request('GET', '/api/albums/'.$serie->getId())->toArray();
-        self::assertSame(['/api/photos/'.$trois->getId()], self::iris($detail, 'photos'));
+        $detail = $this->admin->request('GET', '/api/albums/'.$album->getId())->toArray();
+        self::assertSame(['/api/photos/'.$three->getId()], self::iris($detail, 'photos'));
     }
 
-    #[TestDox('CT-FB-52 · supprimer une série ne supprime pas ses photos')]
-    public function testSuppressionSansPerteDePhotos(): void
+    #[TestDox('CT-FB-52 · deleting an album does not delete its photos')]
+    public function testDeletionWithoutPhotoLoss(): void
     {
         $photo = PhotoFactory::createOne();
-        $serie = AlbumFactory::createOne(['photos' => [$photo]]);
+        $album = AlbumFactory::createOne(['photos' => [$photo]]);
 
-        $this->admin->request('DELETE', '/api/albums/'.$serie->getId());
+        $this->admin->request('DELETE', '/api/albums/'.$album->getId());
         self::assertResponseStatusCodeSame(204);
 
         $this->admin->request('GET', '/api/photos/'.$photo->getId());
         self::assertResponseStatusCodeSame(200);
     }
 
-    #[TestDox('CT-FB-53 · une photo peut figurer dans deux séries')]
-    public function testPhotoDansDeuxSeries(): void
+    #[TestDox('CT-FB-53 · a photo can appear in two albums')]
+    public function testPhotoInTwoAlbums(): void
     {
         $photo = PhotoFactory::createOne();
-        $premiere = AlbumFactory::createOne(['photos' => [$photo]]);
-        $seconde = AlbumFactory::createOne(['photos' => [$photo]]);
+        $first = AlbumFactory::createOne(['photos' => [$photo]]);
+        $second = AlbumFactory::createOne(['photos' => [$photo]]);
         $iri = '/api/photos/'.$photo->getId();
 
-        foreach ([$premiere, $seconde] as $serie) {
-            self::assertContains($iri, self::iris($this->admin->request('GET', '/api/albums/'.$serie->getId())->toArray(), 'photos'));
+        foreach ([$first, $second] as $album) {
+            self::assertContains($iri, self::iris($this->admin->request('GET', '/api/albums/'.$album->getId())->toArray(), 'photos'));
         }
         self::assertCount(2, $this->admin->request('GET', $iri)->toArray()['albums']);
     }
 
-    #[TestDox('CT-FB-54 · la liste des photos n\'apparaît qu\'au détail d\'une série')]
-    public function testPhotosAuDetailSeulement(): void
+    #[TestDox('CT-FB-54 · the photo list only appears in the album detail')]
+    public function testPhotosInDetailOnly(): void
     {
-        $serie = AlbumFactory::createOne(['photos' => PhotoFactory::createMany(2)]);
+        $album = AlbumFactory::createOne(['photos' => PhotoFactory::createMany(2)]);
 
-        $element = $this->admin->request('GET', '/api/albums')->toArray()['member'][0];
-        $detail = $this->admin->request('GET', '/api/albums/'.$serie->getId())->toArray();
+        $item = $this->admin->request('GET', '/api/albums')->toArray()['member'][0];
+        $detail = $this->admin->request('GET', '/api/albums/'.$album->getId())->toArray();
 
-        self::assertArrayNotHasKey('photos', $element);
+        self::assertArrayNotHasKey('photos', $item);
         self::assertCount(2, $detail['photos']);
-        self::assertSame(2, $element['photoCount']);
+        self::assertSame(2, $item['photoCount']);
     }
 
-    #[TestDox('CT-FB-55 · 12 séries par page, de la plus récente à la plus ancienne')]
+    #[TestDox('CT-FB-55 · 12 albums per page, newest first')]
     public function testPagination(): void
     {
         AlbumFactory::createMany(15);
 
-        $page = $this->anonyme()->request('GET', '/api/albums')->toArray();
+        $page = $this->anonymous()->request('GET', '/api/albums')->toArray();
 
         self::assertSame(15, $page['totalItems']);
         self::assertCount(12, $page['member']);
         $dates = array_column($page['member'], 'createdAt');
-        $triees = $dates;
-        rsort($triees);
-        self::assertSame($triees, $dates);
+        $sorted = $dates;
+        rsort($sorted);
+        self::assertSame($sorted, $dates);
     }
 
-    #[TestDox('CT-FB-56 · une série peut se passer de couverture, y compris quand sa couverture est supprimée')]
-    public function testCouvertureFacultative(): void
+    #[TestDox('CT-FB-56 · an album can do without a cover, including when its cover is deleted')]
+    public function testOptionalCover(): void
     {
-        $sansCouverture = $this->creer([]);
+        $withoutCover = $this->create([]);
         self::assertResponseStatusCodeSame(201);
-        self::assertNull($sansCouverture['coverPhoto'] ?? null);
+        self::assertNull($withoutCover['coverPhoto'] ?? null);
 
-        $couverture = PhotoFactory::createOne();
-        $serie = AlbumFactory::createOne(['coverPhoto' => $couverture, 'photos' => [$couverture]]);
+        $cover = PhotoFactory::createOne();
+        $album = AlbumFactory::createOne(['coverPhoto' => $cover, 'photos' => [$cover]]);
 
-        $this->admin->request('DELETE', '/api/photos/'.$couverture->getId());
+        $this->admin->request('DELETE', '/api/photos/'.$cover->getId());
         self::assertResponseStatusCodeSame(204);
 
-        $apres = $this->admin->request('GET', '/api/albums/'.$serie->getId())->toArray();
+        $after = $this->admin->request('GET', '/api/albums/'.$album->getId())->toArray();
         self::assertResponseStatusCodeSame(200);
-        self::assertNull($apres['coverPhoto'] ?? null);
+        self::assertNull($after['coverPhoto'] ?? null);
     }
 
-    #[TestDox('CT-FB-57 · chaque filtre et chaque tri ne renvoie que ce qu\'il doit')]
-    public function testFiltresEtTris(): void
+    #[TestDox('CT-FB-57 · each filter and each sort returns only what it should')]
+    public function testFiltersAndSorts(): void
     {
-        $voiture = CategoryFactory::new()->named('Voiture')->create();
-        $nogaro = AlbumFactory::createOne(['title' => 'Nogaro 2024', 'slug' => 'nogaro-2024', 'category' => $voiture, 'createdAt' => new \DateTimeImmutable('2024-05-11')]);
-        $puy = AlbumFactory::createOne(['title' => 'Puy du Fou 2024', 'slug' => 'puy-du-fou-2024', 'category' => $this->categorie, 'createdAt' => new \DateTimeImmutable('2024-08-18')]);
-        $masquee = AlbumFactory::createOne(['title' => 'Brouillon', 'slug' => 'brouillon', 'visible' => false, 'createdAt' => new \DateTimeImmutable('2023-01-01')]);
+        $car = CategoryFactory::new()->named('Voiture')->create();
+        $nogaro = AlbumFactory::createOne(['title' => 'Nogaro 2024', 'slug' => 'nogaro-2024', 'category' => $car, 'createdAt' => new \DateTimeImmutable('2024-05-11')]);
+        $puy = AlbumFactory::createOne(['title' => 'Puy du Fou 2024', 'slug' => 'puy-du-fou-2024', 'category' => $this->category, 'createdAt' => new \DateTimeImmutable('2024-08-18')]);
+        $hidden = AlbumFactory::createOne(['title' => 'Draft', 'slug' => 'draft', 'visible' => false, 'createdAt' => new \DateTimeImmutable('2023-01-01')]);
 
-        $ids = fn (string $requete): array => array_column(
-            $this->admin->request('GET', '/api/albums'.$requete)->toArray()['member'],
+        $ids = fn (string $query): array => array_column(
+            $this->admin->request('GET', '/api/albums'.$query)->toArray()['member'],
             'id',
         );
 
         self::assertSame([$nogaro->getId()], $ids('?slug=nogaro-2024'));
         self::assertSame([$nogaro->getId()], $ids('?category.slug=voiture'));
         self::assertSame([$puy->getId()], $ids('?title=FOU'));
-        self::assertSame([$masquee->getId()], $ids('?visible=false'));
-        self::assertSame([$puy->getId(), $nogaro->getId(), $masquee->getId()], $ids(''));
-        self::assertSame([$masquee->getId(), $nogaro->getId(), $puy->getId()], $ids('?order[createdAt]=asc'));
-        self::assertSame([$masquee->getId(), $nogaro->getId(), $puy->getId()], $ids('?order[title]=asc'));
+        self::assertSame([$hidden->getId()], $ids('?visible=false'));
+        self::assertSame([$puy->getId(), $nogaro->getId(), $hidden->getId()], $ids(''));
+        self::assertSame([$hidden->getId(), $nogaro->getId(), $puy->getId()], $ids('?order[createdAt]=asc'));
+        self::assertSame([$hidden->getId(), $nogaro->getId(), $puy->getId()], $ids('?order[title]=asc'));
     }
 
     /**
-     * @param array<string, mixed> $surcharge
+     * Creates an album through the API, valid unless overridden.
+     *
+     * @param array<string, mixed> $overrides
      *
      * @return array<string, mixed>
      */
-    private function creer(array $surcharge): array
+    private function create(array $overrides): array
     {
-        $corps = array_filter(
+        $body = array_filter(
             [
-                'title' => 'Nouvelle série',
-                'slug' => 'nouvelle-serie',
-                'category' => '/api/categories/'.$this->categorie->getId(),
-                ...$surcharge,
+                'title' => 'New album',
+                'slug' => 'new-album',
+                'category' => '/api/categories/'.$this->category->getId(),
+                ...$overrides,
             ],
-            static fn (mixed $valeur): bool => null !== $valeur,
+            static fn (mixed $value): bool => null !== $value,
         );
 
-        return $this->admin->request('POST', '/api/albums', ['json' => $corps])->toArray(false);
+        return $this->admin->request('POST', '/api/albums', ['json' => $body])->toArray(false);
     }
 }

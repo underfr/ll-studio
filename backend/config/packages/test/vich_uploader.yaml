@@ -1,9 +1,9 @@
-# En environnement de test, les fichiers envoyés atterrissent dans var/ et non
-# dans public/uploads/ : les tests d'envoi ne mélangent pas leurs fichiers aux
-# images de développement, et le dossier peut être vidé sans risque.
+# In the test environment, uploaded files land in var/ rather than in
+# public/uploads/: upload tests do not mix their files with the development
+# images, and the folder can be emptied safely.
 #
-# Le préfixe d'URL est conservé : la forme de contentUrl fait partie de ce qui
-# est vérifié (RG-PHO-10).
+# The URL prefix is kept: the shape of contentUrl is part of what is checked
+# (RG-PHO-10).
 vich_uploader:
     mappings:
         photo_image:

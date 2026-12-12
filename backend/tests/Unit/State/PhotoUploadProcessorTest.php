@@ -16,19 +16,19 @@ use Symfony\Component\Security\Core\Authentication\Token\UsernamePasswordToken;
 
 final class PhotoUploadProcessorTest extends KernelTestCase
 {
-    #[TestDox('CT-UB-12 · une photo envoyée a pour auteur le compte connecté')]
-    public function testAuteurEstLeCompteConnecte(): void
+    #[TestDox('CT-UB-12 · an uploaded photo has the logged-in account as its author')]
+    public function testAuthorIsTheLoggedInAccount(): void
     {
-        $expediteur = (new User())->setRoles(['ROLE_ADMIN']);
+        $uploader = (new User())->setRoles(['ROLE_ADMIN']);
         static::getContainer()->get('security.token_storage')
-            ->setToken(new UsernamePasswordToken($expediteur, 'api', $expediteur->getRoles()));
+            ->setToken(new UsernamePasswordToken($uploader, 'api', $uploader->getRoles()));
 
-        $persistance = $this->createStub(ProcessorInterface::class);
-        $persistance->method('process')->willReturnArgument(0);
-        $processeur = new PhotoUploadProcessor($persistance, static::getContainer()->get(Security::class));
+        $persistence = $this->createStub(ProcessorInterface::class);
+        $persistence->method('process')->willReturnArgument(0);
+        $processor = new PhotoUploadProcessor($persistence, static::getContainer()->get(Security::class));
 
-        $photo = $processeur->process(new Photo(), new Post());
+        $photo = $processor->process(new Photo(), new Post());
 
-        self::assertSame($expediteur, $photo->getOwner());
+        self::assertSame($uploader, $photo->getOwner());
     }
 }

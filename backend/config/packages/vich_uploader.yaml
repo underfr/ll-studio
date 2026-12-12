@@ -1,23 +1,23 @@
 vich_uploader:
     db_driver: orm
 
-    # Les métadonnées sont lues depuis les attributs PHP des entités.
+    # Metadata is read from the PHP attributes of the entities.
     metadata:
         type: attribute
 
     mappings:
         photo_image:
-            # Même dossier que celui servi par Nginx et alimenté par les
-            # fixtures (cf. AppFixtures).
+            # Same folder as the one served by Nginx and filled by the
+            # fixtures (see AppFixtures).
             upload_destination: '%kernel.project_dir%/public/uploads/photos'
             uri_prefix: /uploads/photos
 
-            # Nom de fichier dérivé du nom d'origine, nettoyé puis suffixé
-            # d'un identifiant unique : le dossier reste lisible et deux
-            # envois du même fichier ne s'écrasent pas.
+            # File name derived from the original name, cleaned up then
+            # suffixed with a unique identifier: the folder stays readable
+            # and two uploads of the same file do not overwrite each other.
             namer: Vich\UploaderBundle\Naming\SmartUniqueNamer
 
-            # Le fichier précédent est effacé quand la photo est remplacée
-            # ou supprimée : pas d'orphelins sur le disque.
+            # The previous file is deleted when the photo is replaced or
+            # removed: no orphan files on disk.
             delete_on_update: true
             delete_on_remove: true

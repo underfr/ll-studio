@@ -1,37 +1,37 @@
 import type { Collection } from '../support/e2e'
 
-/** Séries côté site, règles RG-SER. */
-const cartes = () => cy.get('main a[href^="/albums/"]')
-const filtres = () => cy.findByRole('navigation', { name: 'Filtrer par catégorie' })
+/** Albums on the public site, business rules RG-SER. */
+const cards = () => cy.get('main a[href^="/albums/"]')
+const filters = () => cy.findByRole('navigation', { name: 'Filtrer par catégorie' })
 
 describe('Albums', () => {
-    it('CT-E2E-09 · liste les séries, se filtre par catégorie et annonce l\'absence de résultat', () => {
+    it('CT-E2E-09 · lists the albums, can be filtered by category and announces when nothing matches', () => {
         cy.api('/api/albums').its('totalItems').then((total) => {
-            cy.visiter('/albums')
-            cartes().should('have.length', total)
+            cy.visitHydrated('/albums')
+            cards().should('have.length', total)
         })
 
-        filtres().within(() => cy.findByRole('link', { name: 'Voiture' }).click())
-        cy.location('search').should('eq', '?categorie=voiture')
-        cartes().should('have.length', 1)
+        filters().within(() => cy.findByRole('link', { name: 'Voiture' }).click())
+        cy.location('search').should('eq', '?category=voiture')
+        cards().should('have.length', 1)
         cy.findByText('1 série').should('exist')
 
-        filtres().within(() => cy.findByRole('link', { name: 'Animaux' }).click())
-        cartes().should('have.length', 0)
+        filters().within(() => cy.findByRole('link', { name: 'Animaux' }).click())
+        cards().should('have.length', 0)
         cy.findByText('Aucune série publiée dans cette catégorie pour le moment.').should('exist')
         cy.findByText('0 série').should('exist')
     })
 
-    it('CT-E2E-10 · la page d\'une série montre ses seules photos publiées et ramène aux albums', () => {
-        cy.api<Collection<{ photoCount: number }>>('/api/albums?slug=puy-du-fou-2024').then(({ member: [serie] }) => {
-            cy.visiter('/albums')
-            cartes().filter(':contains("Puy du Fou 2024")').click()
+    it('CT-E2E-10 · the page of an album shows only its published photos and leads back to the albums', () => {
+        cy.api<Collection<{ photoCount: number }>>('/api/albums?slug=puy-du-fou-2024').then(({ member: [album] }) => {
+            cy.visitHydrated('/albums')
+            cards().filter(':contains("Puy du Fou 2024")').click()
 
             cy.location('pathname').should('eq', '/albums/puy-du-fou-2024')
             cy.findByRole('heading', { level: 1, name: 'Puy du Fou 2024' }).should('exist')
             cy.title().should('eq', 'Puy du Fou 2024 · LL Studio')
-            cy.contains(`${serie!.photoCount} photos`).should('exist')
-            cy.findAllByRole('button', { name: /^Agrandir : / }).should('have.length', serie!.photoCount)
+            cy.contains(`${album!.photoCount} photos`).should('exist')
+            cy.findAllByRole('button', { name: /^Agrandir : / }).should('have.length', album!.photoCount)
         })
 
         cy.findByRole('link', { name: '← Retour aux albums' }).click()

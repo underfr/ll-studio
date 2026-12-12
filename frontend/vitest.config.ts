@@ -1,11 +1,11 @@
 import { defineVitestConfig } from '@nuxt/test-utils/config'
 
 /*
- * Tests unitaires et de composants du front (plan de tests, section 4.2).
+ * Front-end unit and component tests (test plan, section 4.2).
  *
- * L'environnement « nuxt » fournit les imports automatiques, le routeur et la
- * configuration d'exécution, comme dans l'application. Aucun appel réseau :
- * les composables d'API sont remplacés par des doublures dans chaque test.
+ * The "nuxt" environment provides auto-imports, the router and the runtime
+ * config, as in the application. No network call: the API composables are
+ * replaced by test doubles in each test.
  */
 export default defineVitestConfig({
     test: {

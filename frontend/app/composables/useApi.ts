@@ -1,60 +1,72 @@
 import type { UseFetchOptions } from 'nuxt/app'
-import type { ErreurApi } from '~/types/api'
+import type { ApiError } from '~/types/api'
 
 /**
- * Enveloppe de useFetch branchée sur l'instance $fetch du plugin api.
+ * Wrapper around useFetch, plugged into the $fetch instance of the api plugin.
  *
- * Elle conserve tout le comportement de useFetch (rendu serveur, mise en
- * cache par clé, réactivité des paramètres) en lui ajoutant l'URL de base et
- * les en-têtes de l'API.
+ * It keeps all of useFetch's behavior (server-side rendering, caching by
+ * key, reactive parameters) and adds the API base URL and headers.
+ *
+ * @param path API path, or a getter so that the request is replayed when
+ *             the path changes
+ * @param options useFetch options, passed through unchanged
+ * @returns the AsyncData of useFetch
  */
 export function useApiFetch<T>(
-    chemin: string | (() => string),
+    path: string | (() => string),
     options: UseFetchOptions<T> = {},
 ) {
-    return useFetch(chemin, {
+    return useFetch(path, {
         ...options,
         $fetch: useNuxtApp().$api as typeof $fetch,
     } as UseFetchOptions<T>)
 }
 
 /**
- * Construit l'URL absolue d'un média servi par l'API.
+ * Builds the absolute URL of a media file served by the API.
  *
- * Le back renvoie des chemins relatifs à sa propre origine (« /uploads/... »).
- * Tels quels, ils pointeraient vers le serveur Nuxt, qui ne sert pas les
- * images. On utilise toujours l'URL publique, même pendant le rendu serveur :
- * l'attribut src finit dans le HTML et c'est le navigateur du visiteur qui le
- * résoudra, pas Nuxt.
+ * The back end returns paths relative to its own origin ("/uploads/...").
+ * As is, they would point to the Nuxt server, which does not serve images.
+ * The public URL is always used, even during server-side rendering: the src
+ * attribute ends up in the HTML and the visitor's browser resolves it, not
+ * Nuxt.
+ *
+ * @param path path returned by the API, such as Photo.contentUrl
+ * @returns the absolute URL, or an empty string when there is no path
  */
-export function urlMedia(chemin: string | undefined | null): string {
-    if (!chemin) {
+export function mediaUrl(path: string | undefined | null): string {
+    if (!path) {
         return ''
     }
 
     const base = useRuntimeConfig().public.apiBase
 
-    return `${base}${chemin.startsWith('/') ? '' : '/'}${chemin}`
+    return `${base}${path.startsWith('/') ? '' : '/'}${path}`
 }
 
 /**
- * Extrait un message lisible d'une erreur d'API.
+ * Extracts a readable message from an API error.
  *
- * API Platform répond tantôt en Hydra, tantôt en Problem Details : le libellé
- * utile se trouve selon les cas dans « detail », « description » ou dans la
- * liste des violations de validation.
+ * API Platform answers either in Hydra or in Problem Details: the useful
+ * text lies in "detail", "description" or in the list of validation
+ * violations, depending on the case. The fallback sentence is shown to
+ * visitors, so it stays in French.
+ *
+ * @param error error thrown by $fetch or useFetch
+ * @returns the violation messages joined together, else the first of
+ *          detail, description and title, else a generic French sentence
  */
-export function messageErreur(erreur: unknown): string {
-    const donnees = (erreur as { data?: ErreurApi } | null)?.data
+export function apiErrorMessage(error: unknown): string {
+    const data = (error as { data?: ApiError } | null)?.data
 
-    if (donnees?.violations?.length) {
-        return donnees.violations
+    if (data?.violations?.length) {
+        return data.violations
             .map(violation => violation.message)
             .join(' ')
     }
 
-    return donnees?.detail
-        ?? donnees?.description
-        ?? donnees?.title
+    return data?.detail
+        ?? data?.description
+        ?? data?.title
         ?? 'Le service est momentanément indisponible.'
 }

@@ -16,51 +16,51 @@ use PHPUnit\Framework\Attributes\TestDox;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 /**
- * Photographies, règles RG-PHO, dont l'envoi de fichiers.
+ * Photographs, business rules RG-PHO, file uploads included.
  */
 final class PhotoTest extends FunctionalTestCase
 {
     private Client $admin;
 
-    private Category $categorie;
+    private Category $category;
 
     #[\Override]
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->categorie = CategoryFactory::createOne();
-        $this->admin = $this->connecte(UserFactory::new()->admin()->create());
+        $this->category = CategoryFactory::createOne();
+        $this->admin = $this->loggedIn(UserFactory::new()->admin()->create());
     }
 
-    #[TestDox('CT-FB-30 · un JPEG valide est enregistré, publié, servi sous /uploads/photos et attribué à son expéditeur')]
-    public function testEnvoiValide(): void
+    #[TestDox('CT-FB-30 · a valid JPEG is stored, published, served under /uploads/photos and attributed to its uploader')]
+    public function testValidUpload(): void
     {
-        $creee = $this->envoyer('valide.jpg');
+        $created = $this->upload('valid.jpg');
 
         self::assertResponseStatusCodeSame(201);
-        self::assertStringStartsWith('/uploads/photos/', $creee['contentUrl']);
-        self::assertFileExists(self::dossierEnvois().'/'.$creee['filePath']);
-        self::assertTrue($creee['visible']);
+        self::assertStringStartsWith('/uploads/photos/', $created['contentUrl']);
+        self::assertFileExists(self::uploadDirectory().'/'.$created['filePath']);
+        self::assertTrue($created['visible']);
 
-        $detail = $this->admin->request('GET', '/api/photos/'.$creee['id'])->toArray();
+        $detail = $this->admin->request('GET', '/api/photos/'.$created['id'])->toArray();
         self::assertMatchesRegularExpression('#^/api/users/\d+$#', $detail['owner']);
     }
 
     /**
      * @return iterable<string, array{string}>
      */
-    public static function formatsAcceptes(): iterable
+    public static function acceptedFormats(): iterable
     {
-        yield 'PNG' => ['valide.png'];
-        yield 'WebP' => ['valide.webp'];
+        yield 'PNG' => ['valid.png'];
+        yield 'WebP' => ['valid.webp'];
     }
 
-    #[DataProvider('formatsAcceptes')]
-    #[TestDox('CT-FB-31 · le format $fichier est accepté')]
-    public function testFormatsAcceptes(string $fichier): void
+    #[DataProvider('acceptedFormats')]
+    #[TestDox('CT-FB-31 · the $file format is accepted')]
+    public function testAcceptedFormats(string $file): void
     {
-        $this->envoyer($fichier);
+        $this->upload($file);
 
         self::assertResponseStatusCodeSame(201);
     }
@@ -68,61 +68,61 @@ final class PhotoTest extends FunctionalTestCase
     /**
      * @return iterable<string, array{string}>
      */
-    public static function formatsRefuses(): iterable
+    public static function rejectedFormats(): iterable
     {
-        yield 'GIF' => ['format-refuse.gif'];
-        yield 'PDF' => ['format-refuse.pdf'];
+        yield 'GIF' => ['rejected-format.gif'];
+        yield 'PDF' => ['rejected-format.pdf'];
     }
 
-    #[DataProvider('formatsRefuses')]
-    #[TestDox('CT-FB-32 · le format de $fichier est refusé')]
-    public function testFormatsRefuses(string $fichier): void
+    #[DataProvider('rejectedFormats')]
+    #[TestDox('CT-FB-32 · the format of $file is rejected')]
+    public function testRejectedFormats(string $file): void
     {
-        $reponse = $this->envoyer($fichier);
+        $response = $this->upload($file);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertStringStartsWith('Format non accepté', self::violations($reponse)['imageFile'][0]);
+        self::assertStringStartsWith('Format non accepté', self::violations($response)['imageFile'][0]);
     }
 
-    #[TestDox('CT-FB-33 · un fichier de plus de 8 Mo est refusé')]
-    public function testFichierTropLourd(): void
+    #[TestDox('CT-FB-33 · a file over 8 MB is rejected')]
+    public function testFileTooHeavy(): void
     {
-        // Un JPEG valide suivi de 8,5 Mo de remplissage : les décodeurs
-        // ignorent ce qui suit la fin de l'image, seul le poids est en cause.
-        $lourd = sys_get_temp_dir().'/'.uniqid('lourd-', true).'.jpg';
-        copy(__DIR__.'/../../fixtures/images/valide.jpg', $lourd);
-        file_put_contents($lourd, str_repeat("\0", 8_500_000), \FILE_APPEND);
+        // A valid JPEG followed by 8.5 MB of padding: decoders ignore what
+        // follows the end of the image, only the weight is at stake.
+        $heavy = sys_get_temp_dir().'/'.uniqid('heavy-', true).'.jpg';
+        copy(__DIR__.'/../../fixtures/images/valid.jpg', $heavy);
+        file_put_contents($heavy, str_repeat("\0", 8_500_000), \FILE_APPEND);
 
-        $reponse = $this->envoyer(new UploadedFile($lourd, 'lourd.jpg', null, null, true));
+        $response = $this->upload(new UploadedFile($heavy, 'heavy.jpg', null, null, true));
 
         self::assertResponseStatusCodeSame(422);
-        self::assertStringContainsString('ne doit pas dépasser', self::violations($reponse)['imageFile'][0]);
+        self::assertStringContainsString('ne doit pas dépasser', self::violations($response)['imageFile'][0]);
     }
 
     /**
      * @return iterable<string, array{string, string}>
      */
-    public static function dimensionsRefusees(): iterable
+    public static function rejectedDimensions(): iterable
     {
-        yield '799 × 600' => ['trop-etroite.jpg', "L'image fait 799 px de large, le minimum est 800 px."];
-        yield '800 × 599' => ['trop-basse.jpg', "L'image fait 599 px de haut, le minimum est 600 px."];
-        yield '8001 × 800' => ['trop-large.png', "L'image fait 8001 px de large, le maximum est 8000 px."];
+        yield '799 × 600' => ['too-narrow.jpg', "L'image fait 799 px de large, le minimum est 800 px."];
+        yield '800 × 599' => ['too-short.jpg', "L'image fait 599 px de haut, le minimum est 600 px."];
+        yield '8001 × 800' => ['too-wide.png', "L'image fait 8001 px de large, le maximum est 8000 px."];
     }
 
-    #[DataProvider('dimensionsRefusees')]
-    #[TestDox('CT-FB-34 · $fichier est refusé pour ses dimensions')]
-    public function testDimensionsRefusees(string $fichier, string $message): void
+    #[DataProvider('rejectedDimensions')]
+    #[TestDox('CT-FB-34 · $file is rejected for its dimensions')]
+    public function testRejectedDimensions(string $file, string $message): void
     {
-        $reponse = $this->envoyer($fichier);
+        $response = $this->upload($file);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertSame([$message], self::violations($reponse)['imageFile']);
+        self::assertSame([$message], self::violations($response)['imageFile']);
     }
 
-    #[TestDox('CT-FB-35 · une image de 800 × 600 exactement est acceptée, les bornes sont incluses')]
-    public function testBorneBasseIncluse(): void
+    #[TestDox('CT-FB-35 · an image of exactly 800 × 600 is accepted, the bounds are inclusive')]
+    public function testLowerBoundIncluded(): void
     {
-        $this->envoyer('limite-basse.jpg');
+        $this->upload('minimum-size.jpg');
 
         self::assertResponseStatusCodeSame(201);
     }
@@ -130,200 +130,203 @@ final class PhotoTest extends FunctionalTestCase
     /**
      * @return iterable<string, array{string}>
      */
-    public static function fauxFichiers(): iterable
+    public static function fakeFiles(): iterable
     {
-        yield 'texte renommé en .jpg' => ['texte-renomme.jpg'];
-        yield 'signature JPEG sans image' => ['jpeg-corrompu.jpg'];
+        yield 'text renamed to .jpg' => ['renamed-text.jpg'];
+        yield 'JPEG signature without an image' => ['corrupted.jpg'];
     }
 
-    #[DataProvider('fauxFichiers')]
-    #[TestDox('CT-FB-36 · $fichier est refusé')]
-    public function testFauxFichiersRefuses(string $fichier): void
+    #[DataProvider('fakeFiles')]
+    #[TestDox('CT-FB-36 · $file is rejected')]
+    public function testFakeFilesRejected(string $file): void
     {
-        $reponse = $this->envoyer($fichier);
+        $response = $this->upload($file);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertArrayHasKey('imageFile', self::violations($reponse));
+        self::assertArrayHasKey('imageFile', self::violations($response));
     }
 
     /**
      * @return iterable<string, array{array<string, mixed>, bool, string, string}>
      */
-    public static function champsInvalides(): iterable
+    public static function invalidFields(): iterable
     {
-        yield 'sans fichier' => [[], false, 'imageFile', 'Une photo doit être accompagnée de son fichier image.'];
-        yield 'sans titre' => [['title' => ''], true, 'title', 'Cette valeur ne doit pas être vide.'];
-        yield 'titre de 121 caractères' => [['title' => str_repeat('a', 121)], true, 'title', 'Cette chaîne est trop longue. Elle doit avoir au maximum 120 caractères.'];
-        yield 'sans texte alternatif' => [['alt' => ''], true, 'alt', "Le texte alternatif est obligatoire pour l'accessibilité."];
-        yield 'sans catégorie' => [['category' => null], true, 'category', 'Une photo doit appartenir à une catégorie.'];
+        yield 'no file' => [[], false, 'imageFile', 'Une photo doit être accompagnée de son fichier image.'];
+        yield 'no title' => [['title' => ''], true, 'title', 'Cette valeur ne doit pas être vide.'];
+        yield '121-character title' => [['title' => str_repeat('a', 121)], true, 'title', 'Cette chaîne est trop longue. Elle doit avoir au maximum 120 caractères.'];
+        yield 'no alternative text' => [['alt' => ''], true, 'alt', "Le texte alternatif est obligatoire pour l'accessibilité."];
+        yield 'no category' => [['category' => null], true, 'category', 'Une photo doit appartenir à une catégorie.'];
     }
 
     /**
-     * @param array<string, mixed> $surcharge
+     * @param array<string, mixed> $overrides
      */
-    #[DataProvider('champsInvalides')]
-    #[TestDox('CT-FB-37 · $_dataName : refus sur le champ $champ')]
-    public function testChampsObligatoires(array $surcharge, bool $avecFichier, string $champ, string $message): void
+    #[DataProvider('invalidFields')]
+    #[TestDox('CT-FB-37 · $_dataName: refused on the $field field')]
+    public function testRequiredFields(array $overrides, bool $withFile, string $field, string $message): void
     {
-        $champs = array_filter(
-            [...$this->champsValides(), ...$surcharge],
-            static fn (mixed $valeur): bool => null !== $valeur,
+        $fields = array_filter(
+            [...$this->validFields(), ...$overrides],
+            static fn (mixed $value): bool => null !== $value,
         );
 
-        $this->envoyerPhoto($this->admin, $champs, $avecFichier ? $this->image('valide.jpg') : null);
-        $reponse = $this->admin->getResponse()->toArray(false);
+        $this->uploadPhoto($this->admin, $fields, $withFile ? $this->image('valid.jpg') : null);
+        $response = $this->admin->getResponse()->toArray(false);
 
         self::assertResponseStatusCodeSame(422);
-        self::assertContains($message, self::violations($reponse)[$champ] ?? []);
+        self::assertContains($message, self::violations($response)[$field] ?? []);
     }
 
-    #[TestDox('CT-FB-38 · deux envois du même fichier ne s\'écrasent pas')]
-    public function testNomsDeFichiersUniques(): void
+    #[TestDox('CT-FB-38 · two uploads of the same file do not overwrite each other')]
+    public function testUniqueFileNames(): void
     {
-        $premiere = $this->envoyer('valide.jpg');
-        $seconde = $this->envoyer('valide.jpg');
+        $first = $this->upload('valid.jpg');
+        $second = $this->upload('valid.jpg');
 
-        self::assertNotSame($premiere['filePath'], $seconde['filePath']);
-        self::assertFileExists(self::dossierEnvois().'/'.$premiere['filePath']);
-        self::assertFileExists(self::dossierEnvois().'/'.$seconde['filePath']);
+        self::assertNotSame($first['filePath'], $second['filePath']);
+        self::assertFileExists(self::uploadDirectory().'/'.$first['filePath']);
+        self::assertFileExists(self::uploadDirectory().'/'.$second['filePath']);
     }
 
-    #[TestDox('CT-FB-39 · supprimer une photo efface son fichier et la retire de sa série, sans toucher à la série')]
-    public function testSuppressionAvecFichier(): void
+    #[TestDox('CT-FB-39 · deleting a photo erases its file and removes it from its album, without touching the album')]
+    public function testDeletionWithFile(): void
     {
-        $photo = $this->envoyer('valide.jpg');
-        $fichier = self::dossierEnvois().'/'.$photo['filePath'];
-        $serie = $this->admin->request('POST', '/api/albums', ['json' => [
-            'title' => 'Série',
-            'slug' => 'serie',
-            'category' => '/api/categories/'.$this->categorie->getId(),
+        $photo = $this->upload('valid.jpg');
+        $file = self::uploadDirectory().'/'.$photo['filePath'];
+        $album = $this->admin->request('POST', '/api/albums', ['json' => [
+            'title' => 'Album',
+            'slug' => 'album',
+            'category' => '/api/categories/'.$this->category->getId(),
             'photos' => ['/api/photos/'.$photo['id']],
         ]])->toArray();
 
         $this->admin->request('DELETE', '/api/photos/'.$photo['id']);
 
         self::assertResponseStatusCodeSame(204);
-        self::assertFileDoesNotExist($fichier);
-        $apres = $this->admin->request('GET', '/api/albums/'.$serie['id'])->toArray();
+        self::assertFileDoesNotExist($file);
+        $after = $this->admin->request('GET', '/api/albums/'.$album['id'])->toArray();
         self::assertResponseStatusCodeSame(200);
-        self::assertSame([], $apres['photos']);
+        self::assertSame([], $after['photos']);
     }
 
-    #[TestDox('CT-FB-40 · une modification date la photo, sans toucher à sa date de création, et exige le format merge-patch')]
-    public function testModificationPartielle(): void
+    #[TestDox('CT-FB-40 · an update dates the photo, without touching its creation date, and requires the merge-patch format')]
+    public function testPartialUpdate(): void
     {
         $photo = PhotoFactory::createOne(['createdAt' => new \DateTimeImmutable('2024-05-11 16:30:00')]);
         $url = '/api/photos/'.$photo->getId();
 
-        $this->patch($this->admin, $url, ['title' => 'Nouveau titre', 'createdAt' => '2020-01-01T00:00:00+00:00']);
+        $this->patch($this->admin, $url, ['title' => 'New title', 'createdAt' => '2020-01-01T00:00:00+00:00']);
         self::assertResponseStatusCodeSame(200);
 
         $detail = $this->admin->request('GET', $url)->toArray();
-        self::assertSame('Nouveau titre', $detail['title']);
+        self::assertSame('New title', $detail['title']);
         self::assertNotEmpty($detail['updatedAt'] ?? null);
         self::assertStringStartsWith('2024-05-11T16:30:00', $detail['createdAt']);
 
-        $this->admin->request('PATCH', $url, ['json' => ['title' => 'Mauvais format']]);
+        $this->admin->request('PATCH', $url, ['json' => ['title' => 'Wrong format']]);
         self::assertResponseStatusCodeSame(415);
     }
 
-    #[TestDox('CT-FB-41 · 24 photos par page, de la plus récente à la plus ancienne, 60 au plus à la demande')]
+    #[TestDox('CT-FB-41 · 24 photos per page, newest first, 60 at most on request')]
     public function testPagination(): void
     {
         PhotoFactory::createMany(70);
-        $client = $this->anonyme();
+        $client = $this->anonymous();
 
-        $defaut = $client->request('GET', '/api/photos')->toArray();
-        self::assertCount(24, $defaut['member']);
-        $dates = array_column($defaut['member'], 'createdAt');
-        $triees = $dates;
-        rsort($triees);
-        self::assertSame($triees, $dates);
+        $default = $client->request('GET', '/api/photos')->toArray();
+        self::assertCount(24, $default['member']);
+        $dates = array_column($default['member'], 'createdAt');
+        $sorted = $dates;
+        rsort($sorted);
+        self::assertSame($sorted, $dates);
 
         self::assertCount(60, $client->request('GET', '/api/photos?itemsPerPage=60')->toArray()['member']);
         self::assertCount(60, $client->request('GET', '/api/photos?itemsPerPage=100')->toArray()['member']);
         self::assertCount(24, $client->request('GET', '/api/photos?pagination=false')->toArray()['member']);
     }
 
-    #[TestDox('CT-FB-42 · chaque filtre et chaque tri ne renvoie que ce qu\'il doit')]
-    public function testFiltresEtTris(): void
+    #[TestDox('CT-FB-42 · each filter and each sort returns only what it should')]
+    public function testFiltersAndSorts(): void
     {
-        $voiture = CategoryFactory::new()->named('Voiture')->create();
+        $car = CategoryFactory::new()->named('Voiture')->create();
         $nogaro = PhotoFactory::createOne([
             'title' => 'Légende orange à Nogaro',
             'description' => 'Porsche sur le circuit',
-            'category' => $voiture,
+            'category' => $car,
             'createdAt' => new \DateTimeImmutable('2024-05-11'),
         ]);
-        $aurore = PhotoFactory::createOne([
+        $aurora = PhotoFactory::createOne([
             'title' => 'Aurore boréale',
             'description' => 'Ciel du Grand Nord',
-            'category' => $this->categorie,
+            'category' => $this->category,
             'createdAt' => new \DateTimeImmutable('2025-02-01'),
         ]);
-        // Titre fixé : un titre tiré par Faker pouvait se classer avant
-        // « Aurore boréale » et faire échouer le tri par titre au hasard.
-        $masquee = PhotoFactory::new()->hidden()->create([
+        // Fixed title: a title drawn by Faker could sort before
+        // "Aurore boréale" and randomly fail the sort by title.
+        $hidden = PhotoFactory::new()->hidden()->create([
             'title' => 'Zénith masqué',
-            'category' => $this->categorie,
+            'category' => $this->category,
             'createdAt' => new \DateTimeImmutable('2023-01-01'),
         ]);
         AlbumFactory::createOne(['slug' => 'nogaro-2024', 'photos' => [$nogaro]]);
 
-        $ids = fn (string $requete): array => array_column(
-            $this->admin->request('GET', '/api/photos'.$requete)->toArray()['member'],
+        $ids = fn (string $query): array => array_column(
+            $this->admin->request('GET', '/api/photos'.$query)->toArray()['member'],
             'id',
         );
 
         self::assertSame([$nogaro->getId()], $ids('?category.slug=voiture'));
         self::assertSame([$nogaro->getId()], $ids('?albums.slug=nogaro-2024'));
         self::assertSame([$nogaro->getId()], $ids('?title=ORANGE'));
-        self::assertSame([$aurore->getId()], $ids('?description=grand+nord'));
-        self::assertSame([$aurore->getId()], $ids('?createdAt[after]=2025-01-01'));
-        self::assertSame([$masquee->getId()], $ids('?createdAt[before]=2024-01-01'));
-        self::assertSame([$masquee->getId()], $ids('?visible=false'));
-        self::assertSame([$aurore->getId(), $nogaro->getId(), $masquee->getId()], $ids(''));
-        self::assertSame([$masquee->getId(), $nogaro->getId(), $aurore->getId()], $ids('?order[createdAt]=asc'));
-        self::assertSame([$aurore->getId(), $nogaro->getId(), $masquee->getId()], $ids('?order[title]=asc'));
+        self::assertSame([$aurora->getId()], $ids('?description=grand+nord'));
+        self::assertSame([$aurora->getId()], $ids('?createdAt[after]=2025-01-01'));
+        self::assertSame([$hidden->getId()], $ids('?createdAt[before]=2024-01-01'));
+        self::assertSame([$hidden->getId()], $ids('?visible=false'));
+        self::assertSame([$aurora->getId(), $nogaro->getId(), $hidden->getId()], $ids(''));
+        self::assertSame([$hidden->getId(), $nogaro->getId(), $aurora->getId()], $ids('?order[createdAt]=asc'));
+        self::assertSame([$aurora->getId(), $nogaro->getId(), $hidden->getId()], $ids('?order[title]=asc'));
     }
 
-    #[TestDox('CT-FB-43 · date de modification, auteur et séries n\'apparaissent qu\'au détail')]
-    public function testChampsDuDetail(): void
+    #[TestDox('CT-FB-43 · update date, author and albums only appear in the detail')]
+    public function testDetailOnlyFields(): void
     {
         $photo = PhotoFactory::createOne(['owner' => UserFactory::createOne()]);
         AlbumFactory::createOne(['photos' => [$photo]]);
-        $this->patch($this->admin, '/api/photos/'.$photo->getId(), ['title' => 'Datée']);
+        $this->patch($this->admin, '/api/photos/'.$photo->getId(), ['title' => 'Dated']);
 
-        $element = $this->admin->request('GET', '/api/photos')->toArray()['member'][0];
+        $item = $this->admin->request('GET', '/api/photos')->toArray()['member'][0];
         $detail = $this->admin->request('GET', '/api/photos/'.$photo->getId())->toArray();
 
-        foreach (['updatedAt', 'owner', 'albums'] as $champ) {
-            self::assertArrayNotHasKey($champ, $element, 'collection : '.$champ);
-            self::assertArrayHasKey($champ, $detail, 'détail : '.$champ);
+        foreach (['updatedAt', 'owner', 'albums'] as $field) {
+            self::assertArrayNotHasKey($field, $item, 'collection: '.$field);
+            self::assertArrayHasKey($field, $detail, 'detail: '.$field);
         }
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function champsValides(): array
+    private function validFields(): array
     {
         return [
             'title' => 'Une photographie',
             'alt' => 'Description de la photographie',
-            'category' => '/api/categories/'.$this->categorie->getId(),
+            'category' => '/api/categories/'.$this->category->getId(),
         ];
     }
 
     /**
+     * Uploads a reference image (or a prepared file) with valid fields, as
+     * the administrator, and returns the decoded response.
+     *
      * @return array<string, mixed>
      */
-    private function envoyer(string|UploadedFile $fichier): array
+    private function upload(string|UploadedFile $file): array
     {
-        $this->envoyerPhoto(
+        $this->uploadPhoto(
             $this->admin,
-            $this->champsValides(),
-            $fichier instanceof UploadedFile ? $fichier : $this->image($fichier),
+            $this->validFields(),
+            $file instanceof UploadedFile ? $file : $this->image($file),
         );
 
         return $this->admin->getResponse()->toArray(false);

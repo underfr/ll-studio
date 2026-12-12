@@ -1,13 +1,13 @@
-# Aucun fichier .env effectif n'est versionné : le dépôt ne contient que des
-# modèles (*.env.example), dont l'entrypoint et l'utilisateur dérivent les
-# fichiers réels. Les secrets ne peuvent donc pas partir dans un commit.
+# No effective .env file is versioned: the repository only holds templates
+# (*.env.example), from which the entrypoint and the user derive the real
+# files. Secrets therefore cannot end up in a commit.
 .env.local
 .env.*.local
 /backend/.env
 /docker/.env
 
-# Dépendances et artefacts de build (voir aussi backend/.gitignore
-# et frontend/.gitignore)
+# Dependencies and build artifacts (see also backend/.gitignore and
+# frontend/.gitignore)
 /backend/vendor/
 /backend/var/
 /frontend/node_modules/
@@ -22,5 +22,5 @@
 # macOS
 .DS_Store
 
-# Fichiers envoyés depuis le back-office et images de fixtures copiées
+# Files uploaded from the back office and copied fixture images
 /backend/public/uploads/

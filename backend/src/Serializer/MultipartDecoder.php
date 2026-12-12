@@ -8,17 +8,23 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Serializer\Encoder\DecoderInterface;
 
 /**
- * Décode une requête multipart/form-data pour le sérialiseur.
+ * Decodes a multipart/form-data request for the serializer.
  *
- * API Platform ne sait nativement lire que des corps de requête textuels
- * (JSON, JSON-LD…). Ce décodeur reconstitue un tableau associatif à partir
- * des champs de formulaire et des fichiers de la requête, pour que le
- * dénormaliseur puisse alimenter l'entité comme il le ferait depuis du JSON.
+ * API Platform natively reads only textual request bodies (JSON,
+ * JSON-LD...). This decoder rebuilds an associative array from the form
+ * fields and files of the request, so that the denormalizer can fill the
+ * entity as it would from JSON.
  */
 final readonly class MultipartDecoder implements DecoderInterface
 {
+    /**
+     * Format name that the POST operation of Photo maps to multipart/form-data.
+     */
     public const string FORMAT = 'multipart';
 
+    /**
+     * @param RequestStack $requestStack gives access to the parsed fields and files of the current request
+     */
     public function __construct(private RequestStack $requestStack)
     {
     }
@@ -36,9 +42,9 @@ final readonly class MultipartDecoder implements DecoderInterface
 
         return array_map(
             static function (string $element) {
-                // Un champ de formulaire ne transporte que du texte : les
-                // valeurs structurées (tableaux d'IRI, booléens) arrivent
-                // encodées en JSON, on les décode quand c'est le cas.
+                // A form field only carries text: structured values (arrays
+                // of IRIs, booleans) arrive JSON-encoded, so they are decoded
+                // when they are.
                 $decoded = json_decode($element, true);
 
                 return \JSON_ERROR_NONE === json_last_error() ? $decoded : $element;
@@ -47,6 +53,11 @@ final readonly class MultipartDecoder implements DecoderInterface
         ) + $request->files->all();
     }
 
+    /**
+     * @param string $format format negotiated by API Platform
+     *
+     * @return bool true for multipart requests only
+     */
     public function supportsDecoding(string $format): bool
     {
         return self::FORMAT === $format;

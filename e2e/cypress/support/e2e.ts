@@ -1,7 +1,7 @@
 import '@testing-library/cypress/add-commands'
 import 'cypress-real-events'
 
-/** Collection JSON-LD renvoyée par l'API. */
+/** JSON-LD collection returned by the API. */
 export interface Collection<T = Record<string, unknown>> {
     member: T[]
     totalItems: number
@@ -11,37 +11,53 @@ declare global {
     // eslint-disable-next-line @typescript-eslint/no-namespace
     namespace Cypress {
         interface Chainable {
-            /** Visite une page et attend que Nuxt l'ait hydratée. */
-            visiter(chemin: string, options?: Partial<VisitOptions>): Chainable<void>
-            /** Interroge l'API publique, éventuellement avec un jeton. */
-            api<T = Collection>(chemin: string, jeton?: string): Chainable<T>
-            /** Jeton d'accès du compte administrateur de démonstration. */
-            jetonAdmin(): Chainable<string>
+            /**
+             * Visits a page and waits until Nuxt has hydrated it. Use it
+             * instead of cy.visit() before any interaction: a click on the
+             * server-rendered HTML, before Vue takes over, can be lost.
+             */
+            visitHydrated(path: string, options?: Partial<VisitOptions>): Chainable<void>
+            /**
+             * Queries the API directly, optionally with a token. The specs
+             * read the reference data through it instead of hard-coding
+             * counts, so they keep passing when the fixtures change.
+             */
+            api<T = Collection>(path: string, token?: string): Chainable<T>
+            /**
+             * Access token of the demo administrator account, obtained from
+             * the real login route, to read what only an administrator sees
+             * (hidden photos).
+             */
+            adminToken(): Chainable<string>
         }
     }
 }
 
-Cypress.Commands.add('visiter', (chemin: string, options: Partial<Cypress.VisitOptions> = {}) => {
-    cy.visit(chemin, options)
+Cypress.Commands.add('visitHydrated', (path: string, options: Partial<Cypress.VisitOptions> = {}) => {
+    cy.visit(path, options)
 
-    // Nuxt rend la page côté serveur, puis Vue l'hydrate. Un clic avant la fin
-    // de l'hydratation peut se perdre : on attend que Vue soit monté.
-    cy.get('#__nuxt').should(($racine) => {
-        expect(($racine[0] as unknown as { __vue_app__?: unknown }).__vue_app__, 'application hydratée').to.exist
+    // Nuxt renders the page on the server, then Vue hydrates it. A click before
+    // hydration is over can be lost. Vue is mounted before an async page
+    // (Suspense) has finished hydrating: wait for Nuxt itself to report the
+    // end of hydration.
+    cy.get('#__nuxt').should(($root) => {
+        const app = ($root[0] as unknown as { __vue_app__?: { $nuxt?: { isHydrating?: boolean } } }).__vue_app__
+        expect(app, 'hydrated application').to.exist
+        expect(app?.$nuxt?.isHydrating, 'hydration over').to.eq(false)
     })
 })
 
-Cypress.Commands.add('api', (chemin: string, jeton?: string) => {
+Cypress.Commands.add('api', (path: string, token?: string) => {
     return cy.request({
-        url: `${Cypress.expose('apiUrl')}${chemin}`,
+        url: `${Cypress.expose('apiUrl')}${path}`,
         headers: {
             Accept: 'application/ld+json',
-            ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}),
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
     }).its('body')
 })
 
-Cypress.Commands.add('jetonAdmin', () => {
+Cypress.Commands.add('adminToken', () => {
     return cy.env(['adminEmail', 'adminPassword']).then(({ adminEmail, adminPassword }) => {
         return cy.request('POST', `${Cypress.expose('apiUrl')}/api/login`, {
             email: adminEmail,

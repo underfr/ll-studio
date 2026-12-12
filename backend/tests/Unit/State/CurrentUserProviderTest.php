@@ -17,39 +17,39 @@ use Symfony\Component\Security\Core\User\UserInterface;
 
 final class CurrentUserProviderTest extends KernelTestCase
 {
-    #[TestDox('CT-UB-15 · /api/me fournit le compte connecté')]
-    public function testFournitLeCompteConnecte(): void
+    #[TestDox('CT-UB-15 · /api/me provides the logged-in account')]
+    public function testProvidesTheLoggedInAccount(): void
     {
-        $compte = (new User())->setEmail('moi@ll-studio.test');
-        $this->connecter($compte);
+        $account = (new User())->setEmail('me@ll-studio.test');
+        $this->logIn($account);
 
-        self::assertSame($compte, $this->fournisseur()->provide(new Get()));
+        self::assertSame($account, $this->provider()->provide(new Get()));
     }
 
-    #[TestDox('CT-UB-15 · sans compte de l\'application, /api/me refuse au lieu de renvoyer null')]
-    public function testRefuseSansCompte(): void
+    #[TestDox('CT-UB-15 · without an application account, /api/me refuses instead of returning null')]
+    public function testRefusesWithoutAccount(): void
     {
-        $fournisseur = $this->fournisseur();
+        $provider = $this->provider();
 
         try {
-            $fournisseur->provide(new Get());
-            self::fail('Un appel anonyme aurait dû être refusé.');
+            $provider->provide(new Get());
+            self::fail('An anonymous call should have been refused.');
         } catch (AccessDeniedException) {
         }
 
-        // Un utilisateur qui n'est pas une entité User est refusé de même.
-        $this->connecter(new InMemoryUser('externe', null));
+        // A user that is not a User entity is refused just the same.
+        $this->logIn(new InMemoryUser('external', null));
         $this->expectException(AccessDeniedException::class);
-        $fournisseur->provide(new Get());
+        $provider->provide(new Get());
     }
 
-    private function connecter(UserInterface $utilisateur): void
+    private function logIn(UserInterface $user): void
     {
         static::getContainer()->get('security.token_storage')
-            ->setToken(new UsernamePasswordToken($utilisateur, 'api', $utilisateur->getRoles()));
+            ->setToken(new UsernamePasswordToken($user, 'api', $user->getRoles()));
     }
 
-    private function fournisseur(): CurrentUserProvider
+    private function provider(): CurrentUserProvider
     {
         return new CurrentUserProvider(static::getContainer()->get(Security::class));
     }

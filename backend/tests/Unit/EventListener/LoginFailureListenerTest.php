@@ -16,51 +16,52 @@ use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthentication
 
 final class LoginFailureListenerTest extends TestCase
 {
-    #[TestDox('CT-UB-09 · un verrouillage de 15 minutes devient un 429 avec Retry-After: 900')]
-    public function testVerrouillageRequalifie(): void
+    #[TestDox('CT-UB-09 · a 15-minute lockout becomes a 429 with Retry-After: 900')]
+    public function testLockoutRequalified(): void
     {
-        $reponse = $this->echec(new TooManyLoginAttemptsAuthenticationException(15));
+        $response = $this->failure(new TooManyLoginAttemptsAuthenticationException(15));
 
-        self::assertSame(429, $reponse->getStatusCode());
-        self::assertSame(429, json_decode((string) $reponse->getContent(), true)['code']);
-        self::assertSame('900', $reponse->headers->get('Retry-After'));
+        self::assertSame(429, $response->getStatusCode());
+        self::assertSame(429, json_decode((string) $response->getContent(), true)['code']);
+        self::assertSame('900', $response->headers->get('Retry-After'));
     }
 
-    #[TestDox('CT-UB-10 · un autre échec reste un 401, sans délai')]
-    public function testAutreEchecInchange(): void
+    #[TestDox('CT-UB-10 · any other failure stays a 401, without a delay')]
+    public function testOtherFailureUnchanged(): void
     {
-        $reponse = $this->echec(new BadCredentialsException());
+        $response = $this->failure(new BadCredentialsException());
 
-        self::assertSame(401, $reponse->getStatusCode());
-        self::assertFalse($reponse->headers->has('Retry-After'));
+        self::assertSame(401, $response->getStatusCode());
+        self::assertFalse($response->headers->has('Retry-After'));
     }
 
-    #[TestDox('CT-UB-10 · un verrouillage sans durée connue devient un 429 sans Retry-After')]
-    public function testVerrouillageSansDuree(): void
+    #[TestDox('CT-UB-10 · a lockout with no known duration becomes a 429 without Retry-After')]
+    public function testLockoutWithoutDuration(): void
     {
-        $reponse = $this->echec(new TooManyLoginAttemptsAuthenticationException());
+        $response = $this->failure(new TooManyLoginAttemptsAuthenticationException());
 
-        self::assertSame(429, $reponse->getStatusCode());
-        self::assertFalse($reponse->headers->has('Retry-After'));
+        self::assertSame(429, $response->getStatusCode());
+        self::assertFalse($response->headers->has('Retry-After'));
     }
 
-    #[TestDox('CT-UB-10 · une réponse remplacée par un autre écouteur est laissée telle quelle')]
-    public function testReponseEtrangereIgnoree(): void
+    #[TestDox('CT-UB-10 · a response replaced by another listener is left as is')]
+    public function testForeignResponseIgnored(): void
     {
-        $reponse = new JsonResponse(['erreur' => 'autre'], 401);
+        $response = new JsonResponse(['error' => 'other'], 401);
 
-        (new LoginFailureListener())(new AuthenticationFailureEvent(new TooManyLoginAttemptsAuthenticationException(15), $reponse));
+        (new LoginFailureListener())(new AuthenticationFailureEvent(new TooManyLoginAttemptsAuthenticationException(15), $response));
 
-        self::assertSame(401, $reponse->getStatusCode());
-        self::assertFalse($reponse->headers->has('Retry-After'));
+        self::assertSame(401, $response->getStatusCode());
+        self::assertFalse($response->headers->has('Retry-After'));
     }
 
-    private function echec(AuthenticationException $exception): JWTAuthenticationFailureResponse
+    /** Runs the listener on a standard Lexik failure response for the given exception. */
+    private function failure(AuthenticationException $exception): JWTAuthenticationFailureResponse
     {
-        $reponse = new JWTAuthenticationFailureResponse('Échec', 401);
+        $response = new JWTAuthenticationFailureResponse('Failure', 401);
 
-        (new LoginFailureListener())(new AuthenticationFailureEvent($exception, $reponse));
+        (new LoginFailureListener())(new AuthenticationFailureEvent($exception, $response));
 
-        return $reponse;
+        return $response;
     }
 }

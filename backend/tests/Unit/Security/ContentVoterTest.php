@@ -21,44 +21,44 @@ final class ContentVoterTest extends TestCase
     /**
      * @return iterable<string, array{string, string}>
      */
-    public static function attributsEtContenus(): iterable
+    public static function attributesAndContents(): iterable
     {
-        foreach ([ContentVoter::EDIT, ContentVoter::DELETE] as $attribut) {
-            foreach ([Photo::class, Album::class] as $classe) {
-                yield $attribut.' sur '.$classe => [$attribut, $classe];
+        foreach ([ContentVoter::EDIT, ContentVoter::DELETE] as $attribute) {
+            foreach ([Photo::class, Album::class] as $class) {
+                yield $attribute.' on '.$class => [$attribute, $class];
             }
         }
     }
 
-    #[DataProvider('attributsEtContenus')]
-    #[TestDox('CT-UB-05 · $attribut sur $classe : seuls l\'administrateur et le propriétaire passent')]
-    public function testQuiPeutModifierOuSupprimer(string $attribut, string $classe): void
+    #[DataProvider('attributesAndContents')]
+    #[TestDox('CT-UB-05 · $attribute on $class: only the administrator and the owner get through')]
+    public function testWhoCanEditOrDelete(string $attribute, string $class): void
     {
         $voter = new ContentVoter();
-        $proprietaire = new User();
-        $contenu = (new $classe())->setOwner($proprietaire);
-        $sansAuteur = new $classe();
+        $owner = new User();
+        $content = (new $class())->setOwner($owner);
+        $authorless = new $class();
         $admin = (new User())->setRoles(['ROLE_ADMIN']);
 
-        self::assertSame(VoterInterface::ACCESS_DENIED, $voter->vote(new NullToken(), $contenu, [$attribut]), 'anonyme');
-        self::assertSame(VoterInterface::ACCESS_GRANTED, $voter->vote($this->jeton($admin), $contenu, [$attribut]), 'administrateur');
-        self::assertSame(VoterInterface::ACCESS_GRANTED, $voter->vote($this->jeton($proprietaire), $contenu, [$attribut]), 'propriétaire');
-        self::assertSame(VoterInterface::ACCESS_DENIED, $voter->vote($this->jeton(new User()), $contenu, [$attribut]), 'autre compte');
-        self::assertSame(VoterInterface::ACCESS_DENIED, $voter->vote($this->jeton(new User()), $sansAuteur, [$attribut]), 'contenu sans auteur');
-        self::assertSame(VoterInterface::ACCESS_GRANTED, $voter->vote($this->jeton($admin), $sansAuteur, [$attribut]), 'contenu sans auteur, administrateur');
+        self::assertSame(VoterInterface::ACCESS_DENIED, $voter->vote(new NullToken(), $content, [$attribute]), 'anonymous');
+        self::assertSame(VoterInterface::ACCESS_GRANTED, $voter->vote($this->token($admin), $content, [$attribute]), 'administrator');
+        self::assertSame(VoterInterface::ACCESS_GRANTED, $voter->vote($this->token($owner), $content, [$attribute]), 'owner');
+        self::assertSame(VoterInterface::ACCESS_DENIED, $voter->vote($this->token(new User()), $content, [$attribute]), 'other account');
+        self::assertSame(VoterInterface::ACCESS_DENIED, $voter->vote($this->token(new User()), $authorless, [$attribute]), 'authorless content');
+        self::assertSame(VoterInterface::ACCESS_GRANTED, $voter->vote($this->token($admin), $authorless, [$attribute]), 'authorless content, administrator');
     }
 
-    #[TestDox('CT-UB-06 · le voter s\'abstient hors de son périmètre')]
-    public function testAbstentionHorsPerimetre(): void
+    #[TestDox('CT-UB-06 · the voter abstains outside its scope')]
+    public function testAbstainsOutsideScope(): void
     {
         $voter = new ContentVoter();
-        $jeton = $this->jeton((new User())->setRoles(['ROLE_ADMIN']));
+        $token = $this->token((new User())->setRoles(['ROLE_ADMIN']));
 
-        self::assertSame(VoterInterface::ACCESS_ABSTAIN, $voter->vote($jeton, new Photo(), ['CONTENT_PUBLISH']));
-        self::assertSame(VoterInterface::ACCESS_ABSTAIN, $voter->vote($jeton, new Category(), [ContentVoter::EDIT]));
+        self::assertSame(VoterInterface::ACCESS_ABSTAIN, $voter->vote($token, new Photo(), ['CONTENT_PUBLISH']));
+        self::assertSame(VoterInterface::ACCESS_ABSTAIN, $voter->vote($token, new Category(), [ContentVoter::EDIT]));
     }
 
-    private function jeton(User $user): UsernamePasswordToken
+    private function token(User $user): UsernamePasswordToken
     {
         return new UsernamePasswordToken($user, 'api', $user->getRoles());
     }

@@ -2,10 +2,10 @@
   "name": "ll-studio-e2e",
   "private": true,
   "type": "module",
-  "description": "Tests de bout en bout du site public, exécutés depuis la machine hôte contre la pile Docker démarrée.",
+  "description": "End-to-end tests of the public site, run from the host machine against the started Docker stack.",
   "scripts": {
     "test": "cypress run",
-    "ouvrir": "cypress open"
+    "open": "cypress open"
   },
   "devDependencies": {
     "@testing-library/cypress": "^10.1.3",

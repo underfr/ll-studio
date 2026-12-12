@@ -8,33 +8,36 @@ use App\Entity\User;
 use Symfony\Bundle\SecurityBundle\Security;
 
 /**
- * Source unique de la politique de visibilité des contenus.
+ * Single source of the content visibility policy.
  *
- * Deux mécanismes appliquent cette politique : VisibleContentExtension sur la
- * requête racine d'API Platform, et VisibleContentFilter sur toutes les autres
- * profondeurs. Sans ce service, « qui est administrateur » et « qui est
- * propriétaire » seraient définis à deux endroits, et une divergence entre les
- * deux ne se remarquerait que des mois plus tard.
+ * Two mechanisms apply this policy: VisibleContentExtension on the API
+ * Platform root query, and VisibleContentFilter at every other depth.
+ * Without this service, "who is an administrator" and "who is the owner"
+ * would be defined in two places, and a divergence between them would only
+ * be noticed months later.
  *
- * À ne jamais injecter dans VisibleContentFilter : le constructeur de SQLFilter
- * est déclaré final par Doctrine, et l'état lu hors des paramètres du filtre
- * échapperait au calcul d'empreinte du cache de compilation DQL.
+ * Never inject it into VisibleContentFilter: Doctrine declares the
+ * SQLFilter constructor final, and state read outside the filter parameters
+ * would escape the hash of the DQL compilation cache.
  */
 final readonly class ContentVisibility
 {
+    /**
+     * @param Security $security gives access to the logged-in account and its roles
+     */
     public function __construct(private Security $security)
     {
     }
 
-    /** L'administrateur voit l'intégralité du contenu, publié ou non. */
+    /** The administrator sees all content, published or not. */
     public function seesEverything(): bool
     {
         return $this->security->isGranted(Role::ADMIN->value);
     }
 
     /**
-     * Compte connecté, s'il y en a un. Il voit en plus ses propres contenus
-     * masqués, ce qui lui permet de les rééditer.
+     * Logged-in account, if any. It also sees its own hidden content, so it
+     * can edit it again.
      */
     public function viewer(): ?User
     {

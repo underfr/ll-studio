@@ -11,8 +11,8 @@ use Symfony\Component\HttpFoundation\File\File;
 
 final class PhotoTest extends TestCase
 {
-    #[TestDox('CT-UB-13 · recevoir un fichier met à jour la date de modification')]
-    public function testNouveauFichierDateLaModification(): void
+    #[TestDox('CT-UB-13 · receiving a file updates the modification date')]
+    public function testNewFileDatesTheUpdate(): void
     {
         $photo = new Photo();
         self::assertNull($photo->getUpdatedAt());
