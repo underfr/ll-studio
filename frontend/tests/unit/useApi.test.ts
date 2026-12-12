@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 /**
- * Fonctions utilitaires de l'API, règles RG-ERR-05 et RG-TUI-03.
+ * API helper functions, business rules RG-ERR-05 and RG-TUI-03.
  */
-describe('messageErreur', () => {
-    it('CT-UF-01 · met bout à bout les messages de validation', () => {
-        const erreur = {
+describe('apiErrorMessage', () => {
+    it('CT-UF-01 · joins the validation messages together', () => {
+        const error = {
             data: {
                 violations: [
                     { propertyPath: 'title', message: 'Le titre est obligatoire.' },
@@ -14,45 +14,45 @@ describe('messageErreur', () => {
             },
         }
 
-        expect(messageErreur(erreur)).toBe('Le titre est obligatoire. Le texte alternatif est obligatoire.')
+        expect(apiErrorMessage(error)).toBe('Le titre est obligatoire. Le texte alternatif est obligatoire.')
     })
 
-    it('CT-UF-02 · retient le détail, puis la description, puis le titre', () => {
-        expect(messageErreur({ data: { detail: 'Détail' } })).toBe('Détail')
-        expect(messageErreur({ data: { description: 'Description' } })).toBe('Description')
-        expect(messageErreur({ data: { title: 'Titre' } })).toBe('Titre')
-        expect(messageErreur({ data: { title: 'Titre', description: 'Description', detail: 'Détail' } })).toBe('Détail')
+    it('CT-UF-02 · keeps the detail, then the description, then the title', () => {
+        expect(apiErrorMessage({ data: { detail: 'Detail' } })).toBe('Detail')
+        expect(apiErrorMessage({ data: { description: 'Description' } })).toBe('Description')
+        expect(apiErrorMessage({ data: { title: 'Title' } })).toBe('Title')
+        expect(apiErrorMessage({ data: { title: 'Title', description: 'Description', detail: 'Detail' } })).toBe('Detail')
     })
 
     it.each([
         ['null', null],
         ['undefined', undefined],
-        ['une chaîne', 'erreur'],
-        ['un objet sans data', { status: 500 }],
-        ['une liste de violations vide', { data: { violations: [] } }],
-    ])('CT-UF-03 · retombe sur le message par défaut avec %s', (_libelle, erreur) => {
-        expect(messageErreur(erreur)).toBe('Le service est momentanément indisponible.')
+        ['a string', 'error'],
+        ['an object without data', { status: 500 }],
+        ['an empty list of violations', { data: { violations: [] } }],
+    ])('CT-UF-03 · falls back to the default message with %s', (_label, error) => {
+        expect(apiErrorMessage(error)).toBe('Le service est momentanément indisponible.')
     })
 })
 
-describe('urlMedia', () => {
-    // Lue dans les tests et non à la collecte du fichier : l'application Nuxt
-    // n'existe qu'une fois l'environnement de test démarré.
-    const origine = () => useRuntimeConfig().public.apiBase
+describe('mediaUrl', () => {
+    // Read inside the tests and not when the file is collected: the Nuxt
+    // application only exists once the test environment has started.
+    const origin = () => useRuntimeConfig().public.apiBase
 
     it.each([
         ['null', null],
         ['undefined', undefined],
-        ['une chaîne vide', ''],
-    ])('CT-UF-04 · renvoie une chaîne vide pour %s', (_libelle, chemin) => {
-        expect(urlMedia(chemin)).toBe('')
+        ['an empty string', ''],
+    ])('CT-UF-04 · returns an empty string for %s', (_label, path) => {
+        expect(mediaUrl(path)).toBe('')
     })
 
-    it('CT-UF-04 · préfixe le chemin par l\'origine publique de l\'API', () => {
-        expect(urlMedia('/uploads/photos/a.jpg')).toBe(`${origine()}/uploads/photos/a.jpg`)
+    it('CT-UF-04 · prefixes the path with the public origin of the API', () => {
+        expect(mediaUrl('/uploads/photos/a.jpg')).toBe(`${origin()}/uploads/photos/a.jpg`)
     })
 
-    it('CT-UF-04 · complète un chemin sans barre oblique initiale', () => {
-        expect(urlMedia('uploads/photos/a.jpg')).toBe(`${origine()}/uploads/photos/a.jpg`)
+    it('CT-UF-04 · completes a path without a leading slash', () => {
+        expect(mediaUrl('uploads/photos/a.jpg')).toBe(`${origin()}/uploads/photos/a.jpg`)
     })
 })
