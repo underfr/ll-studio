@@ -258,12 +258,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      COMPOSE: docker compose -f docker/docker-compose.yml
+      COMPOSE: docker compose -f docker/docker-compose.yml -f docker/compose.e2e.yaml
     steps:
       - uses: actions/checkout@v7
 
       # The end-to-end tests run against the development stack, as on a
-      # workstation: Cypress itself runs on the runner (docs/tests/03-execution.md).
+      # workstation, Cypress itself on the runner (docs/tests/03-execution.md).
+      # Only the front-end is its production build: with the development
+      # server, a click could come before the hydration (docker/compose.e2e.yaml).
       - name: Start the development stack
         run: $COMPOSE up --detach --build --wait
 
@@ -273,7 +275,6 @@ jobs:
       - name: Create the database schema
         run: $COMPOSE exec -T php bin/console doctrine:migrations:migrate --no-interaction
 
-      # The Nuxt development server compiles a page on its first visit.
       - name: Wait for the front-end
         run: sh docker/scripts/wait-for-url.sh http://localhost:3000/ 600
 

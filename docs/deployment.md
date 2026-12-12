@@ -69,12 +69,14 @@ The workflow `.github/workflows/ci.yml` runs on GitHub Actions:
 | Dependency audit | `composer audit` and `pnpm audit` on the lock files. High and critical advisories fail the job; lower ones are listed in its log. |
 | PHPUnit | Unit and functional tests, against a MySQL 8.4 service and the `llstudio_test` database. |
 | Vitest | Unit and component tests of the front-end. |
-| Cypress (end to end) | Starts the development stack with Docker Compose, creates the schema, then runs Cypress against it, as on a workstation. |
+| Cypress (end to end) | Starts the development stack with Docker Compose, creates the schema, then runs Cypress against it, as on a workstation. Only the front-end runs its production build (`docker/compose.e2e.yaml`): the development server compiles each module on demand, and a test could click before the page was hydrated. |
 | Production stack | Builds the three production images, starts `compose.prod.yaml` with throwaway secrets and a self-signed certificate, then runs `smoke-test.sh`: redirection to HTTPS, security headers, server-side rendering, API and database, CORS. |
 
 The test suites live on the `tests` branch. A first job looks for them, and each test job is skipped when its suite is absent: the same workflow is green on `main` and runs every suite on `tests`.
 
 Composer and pnpm downloads are cached between runs, keyed on the lock files.
+
+When a job fails, the failed smoke test checks, the failed end-to-end tests and the end of each container log are also reported as annotations on the run: they can be read from its summary page, and from the public API, without signing in.
 
 The CI does not deploy: the server is updated by hand, with the procedure below, from a commit the CI has validated.
 
