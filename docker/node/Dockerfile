@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 ###############################################################################
-# base : Node 24 + pnpm (via corepack)
+# base: Node 24 and pnpm (through corepack)
 ###############################################################################
 FROM node:24-alpine AS base
 
@@ -13,7 +13,7 @@ ENV PNPM_HOME=/pnpm \
 WORKDIR /app
 
 ###############################################################################
-# dev : serveur de développement Nuxt avec HMR
+# dev: Nuxt development server with hot module replacement
 ###############################################################################
 FROM base AS dev
 
@@ -23,22 +23,26 @@ ENV NODE_ENV=development \
 
 EXPOSE 3000
 
-# node_modules vit dans un volume nommé : on (ré)installe au démarrage
+# node_modules lives in a named volume: (re)install on start
 CMD ["sh", "-c", "pnpm install --prefer-offline --store-dir=/pnpm/store && pnpm dev --host 0.0.0.0 --port 3000"]
 
 ###############################################################################
-# build : génère la sortie Nitro (.output)
+# build: generates the Nitro output (.output)
 ###############################################################################
 FROM base AS build
 
+# Dependency layer, only replayed when the lock file changes. The scripts
+# wait for the sources: the postinstall script (nuxt prepare) needs them,
+# and nuxt build runs the same preparation anyway.
 COPY frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
+RUN pnpm install --frozen-lockfile --ignore-scripts
 
 COPY frontend/ ./
 RUN pnpm build
 
 ###############################################################################
-# prod : serveur Nitro autonome, sans dépendances de build
+# prod: standalone Nitro server, without the build dependencies, run by the
+# unprivileged "node" user of the image
 ###############################################################################
 FROM node:24-alpine AS prod
 

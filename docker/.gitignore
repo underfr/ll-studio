@@ -1,0 +1,2 @@
+# Production settings and secrets: only the template is versioned.
+/.env.prod
