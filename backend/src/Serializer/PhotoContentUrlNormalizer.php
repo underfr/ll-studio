@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Serializer;
 
 use App\Entity\Photo;
-use ArrayObject;
 use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
 use Symfony\Component\DependencyInjection\Attribute\AutowireDecorated;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
@@ -42,7 +41,7 @@ final readonly class PhotoContentUrlNormalizer implements NormalizerInterface, S
      * @param string|null          $format  output format, such as jsonld
      * @param array<string, mixed> $context serializer context
      */
-    public function normalize(mixed $data, ?string $format = null, array $context = []): ArrayObject|array|string|int|float|bool|null
+    public function normalize(mixed $data, ?string $format = null, array $context = []): \ArrayObject|array|string|int|float|bool|null
     {
         if ($data instanceof Photo) {
             $data->setContentUrl($this->storage->resolveUri($data, 'imageFile'));
