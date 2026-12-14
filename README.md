@@ -229,7 +229,7 @@ curl http://localhost:8000/api/me -H "Authorization: Bearer <token>"
 | Photos | `/api/photos` | read: everyone (hidden photos only for their owner and the administrator); write: administrator or owner |
 | Albums | `/api/albums` | same rules as photos |
 | Categories | `/api/categories` | read: everyone; write: administrator |
-| Contact messages | `/api/contact_messages` | send: everyone; read, mark as read, delete: administrator |
+| Contact messages | `/api/contact_messages` | send: everyone, 5 valid messages per hour and per IP address; read, mark as read, delete: administrator |
 | Accounts | `/api/users`, `/api/me` | administrator, or the account itself |
 | Authentication | `/api/login`, `/api/token/refresh`, `/api/token/invalidate` | public |
 
