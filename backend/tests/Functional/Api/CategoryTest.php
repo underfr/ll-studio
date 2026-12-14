@@ -85,21 +85,20 @@ final class CategoryTest extends FunctionalTestCase
         self::assertResponseStatusCodeSame(204);
     }
 
-    #[TestDox('CT-FB-63 · a category still in use is not deleted (refusal code pending, RG-Q-01)')]
+    #[TestDox('CT-FB-63 · a category still in use is refused with a 409 and a French message, and survives')]
     public function testDeletionRefusedWhenInUse(): void
     {
-        $used = CategoryFactory::createOne();
+        $used = CategoryFactory::createOne(['name' => 'Spectacle', 'slug' => 'spectacle']);
         PhotoFactory::createOne(['category' => $used]);
 
-        $this->admin->request('DELETE', '/api/categories/'.$used->getId());
-        $status = $this->admin->getResponse()->getStatusCode();
+        $response = $this->admin->request('DELETE', '/api/categories/'.$used->getId())->toArray(false);
 
-        // Settled part, RG-CAT-04: the category survives the attempt.
-        self::assertGreaterThanOrEqual(400, $status);
+        // RG-Q-01, decided in #88: a 409 whose message the back office shows as is.
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame('La catégorie « Spectacle » est encore utilisée par 1 photo. Rattachez-les à une autre catégorie avant de la supprimer.', $response['detail']);
+
+        // RG-CAT-04: the category survives the attempt.
         $this->admin->request('GET', '/api/categories/'.$used->getId());
         self::assertResponseStatusCodeSame(200);
-
-        // Pending part, RG-Q-01: which code should be returned?
-        self::markTestIncomplete(\sprintf('RG-Q-01 awaiting a decision: the deletion is refused with a %d.', $status));
     }
 }

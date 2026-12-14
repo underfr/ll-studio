@@ -18,6 +18,7 @@ use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\Repository\ContactMessageRepository;
+use App\State\ContactMessageProcessor;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -35,10 +36,12 @@ use Symfony\Component\Validator\Constraints as Assert;
     operations: [
         new Post(
             security: "is_granted('PUBLIC_ACCESS')",
+            processor: ContactMessageProcessor::class,
             openapi: new OpenApiOperation(
                 summary: 'Send a message',
                 description: 'Endpoint of the public contact form: the only operation of this resource open to '
-                    .'visitors. The message is stored as unread.',
+                    .'visitors. The message is stored as unread. Each IP address can send 5 valid messages per '
+                    .'hour; beyond that, the API answers 429 with a `Retry-After` header.',
             ),
         ),
         new GetCollection(

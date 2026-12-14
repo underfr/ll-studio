@@ -35,7 +35,7 @@ const message = computed(() => {
     }
 
     return isNotFound.value
-        ? "Cette adresse ne correspond à aucune page du site."
+        ? 'Cette adresse ne correspond à aucune page du site.'
         : "Le serveur n'a pas pu répondre. Vous pouvez réessayer dans un instant."
 })
 

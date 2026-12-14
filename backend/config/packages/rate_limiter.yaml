@@ -1,0 +1,18 @@
+framework:
+    rate_limiter:
+        # POST /api/contact_messages is open to everyone, with no account. This
+        # limit, counted per IP address, keeps a script from filling the inbox:
+        # a visitor rarely sends more than one or two messages. Only messages
+        # that pass validation consume it (see ContactMessageProcessor).
+        contact_message:
+            policy: sliding_window
+            limit: 5
+            interval: '1 hour'
+
+when@test:
+    framework:
+        rate_limiter:
+            # Functional tests send many messages from the same address. A test
+            # of the limit itself overrides this policy.
+            contact_message:
+                policy: no_limit

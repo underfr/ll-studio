@@ -77,11 +77,26 @@ Each of these situations was met while writing the tests.
 | A change in `config/packages/test/` seems to be ignored | The compiled test container has not been rebuilt. | Delete `backend/var/cache/test`, then run again. |
 | Adding a dependency to the front end | `node_modules` is a named volume, and pnpm would create a store inside the repository. | In the container: `pnpm add -D --store-dir=/pnpm/store <package>`. |
 | pnpm 11 refuses to run Cypress | pnpm blocks install scripts that have not been approved. | The approval of Cypress is versioned in `e2e/pnpm-workspace.yaml`, nothing to do. |
-| Two PHPUnit tests marked as incomplete | This is intended: they verify the established part of a rule and flag the part pending decision. | See RG-Q-01 and RG-Q-05 below. |
+| One PHPUnit test marked as incomplete | This is intended: it verifies the established part of a rule and flags the part pending decision. | See RG-Q-05 below. RG-Q-01 was decided in #88. |
 | `pnpm test` answers `vitest: not found` in the front-end container | `node_modules` is a volume shared by all branches: when the front-end container is recreated while `main` is checked out, its install removes the test dependencies. | On the `tests` branch, in the container: `pnpm install --frozen-lockfile --store-dir=/pnpm/store`. |
 | After the 16 October synchronization, Vitest fails on every file from the second run onward (`Failed to resolve import ./diagnostics/core.js`) | Vitest 5.0.5, pulled in when the lock file was regenerated, caches transforms in which a path becomes invalid on the next run. | Test tools pinned to exact versions (Vitest 5.0.3, happy-dom 20.14.5, @nuxt/test-utils 4.3.3, @vue/test-utils 2.5.1), which also prevents a regeneration from silently upgrading them. |
 | Vitest fails the same way after a production build run in the container | The build writes into caches that the test environment reuses. | In the container: `rm -rf node_modules/.cache/vite node_modules/.vitest-cache node_modules/.vite-temp`. |
 | Failed login attempts pile up during the end-to-end tests | `/api/login` locks an identifier after 5 failures in 15 minutes. CT-E2E-16 causes one on purpose at each run. | Nothing to do: the successful login that follows resets the counter. |
+
+## Synchronization of 14 December 2026, after #76 to #97
+
+Synchronization with `main` at commit `3549d1d`, through pull request #87 (opened on 12 December, then brought up to date). Merges without conflict. `main` brought the CI and the production stack (#76), the English codebase (#78), the security updates and the back-end audit (#77, #80), the quality tooling (#85), the photo MCP server (#82, #84), generated demo images (#86), then the back office content management: photo upload and photo management (#90, #92), albums and categories (#93), the refusal to delete a category in use (#89), the public contact page (#91) and the inbox (#94, #97).
+
+- **What broke**: CT-E2E-19 looked for the link named exactly "Messages" in the mobile menu. Since #94 the link also carries the unread badge, so its accessible name is "Messages 2 non lus" with the fixtures. The behavior is right; the test now matches a name that starts with "Messages". The other tests rely on roles, labels and hook classes, which the pages kept.
+- **Decision applied**: RG-Q-01 was decided in #88 (409 with a French message). CT-FB-63 now checks the code and the message, and is no longer incomplete; RG-CAT-04 and the plan say so.
+- **Not covered yet**: the new back office screens (photos, albums, categories, inbox), the contact form and the rate limit of `POST /api/contact_messages` have no tests on this branch. The business rules and the cases to cover are listed in the description of each pull request (#90 to #94); writing them is the next campaign. RG-Q-02 (file of a hidden photo reachable by its direct URL) is tracked as a known limit.
+- **Runs**: PHPUnit and Vitest locally, Cypress in the CI of #87 (locally, the development stack runs on other ports this time and the end-to-end campaign would have reset the data being reviewed).
+
+| Level | Tests | Result |
+|---|---|---|
+| PHP, unit and functional | 246 | green, 1 pending decision (RG-Q-05) |
+| Front-end unit and component | 113 | all green |
+| End to end | 19 | all green in the CI of #87, after the fix of CT-E2E-19 |
 
 ## Synchronization of 16 October 2026, after #33
 
@@ -219,7 +234,7 @@ To make sure that the tests really detect a regression, five defects were introd
 
 | Finding | Follow-up |
 |---|---|
-| Deleting a category that is still in use returns a **500** (RG-Q-01) | Pending decision. |
+| Deleting a category that is still in use returns a **500** (RG-Q-01) | Decided in #88 and fixed on `main` (PR #89): 409 with a French message. CT-FB-63 is complete since 14 December 2026. |
 | `Accept: application/json` returns **406**, contrary to what the API documentation announces (RG-Q-05) | Pending decision. |
 | `Photo.php` imported the VichUploader attributes from a deprecated namespace | Fixed on `main`, issue #59. |
 | The PHP tests booted the kernel in the development environment | Fixed in `phpunit.dist.xml`, safety net added. |

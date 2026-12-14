@@ -18,7 +18,6 @@
         "phpdocumentor/reflection-docblock": "^6.0",
         "phpstan/phpdoc-parser": "^2.3",
         "symfony/asset": "8.1.*",
-        "symfony/asset-mapper": "8.1.*",
         "symfony/console": "8.1.*",
         "symfony/doctrine-messenger": "8.1.*",
         "symfony/dotenv": "8.1.*",
@@ -39,11 +38,9 @@
         "symfony/runtime": "8.1.*",
         "symfony/security-bundle": "8.1.*",
         "symfony/serializer": "8.1.*",
-        "symfony/stimulus-bundle": "^3.3",
         "symfony/string": "8.1.*",
         "symfony/translation": "8.1.*",
         "symfony/twig-bundle": "8.1.*",
-        "symfony/ux-turbo": "^3.3",
         "symfony/validator": "8.1.*",
         "symfony/web-link": "8.1.*",
         "symfony/yaml": "8.1.*",
@@ -85,8 +82,7 @@
     "scripts": {
         "auto-scripts": {
             "cache:clear": "symfony-cmd",
-            "assets:install %PUBLIC_DIR%": "symfony-cmd",
-            "importmap:install": "symfony-cmd"
+            "assets:install %PUBLIC_DIR%": "symfony-cmd"
         },
         "post-install-cmd": [
             "@auto-scripts"
@@ -94,15 +90,20 @@
         "post-update-cmd": [
             "@auto-scripts"
         ],
+        "cs-check": "php-cs-fixer fix --dry-run --diff",
+        "cs-fix": "php-cs-fixer fix",
         "phpstan": "phpstan analyse --memory-limit=1G",
         "back-end-audit": [
             "@composer audit --abandoned=report",
+            "@cs-check",
             "@phpstan"
         ]
     },
     "scripts-descriptions": {
+        "cs-check": "Lists the files that break the coding standard, with their diff (see .php-cs-fixer.dist.php). Changes nothing.",
+        "cs-fix": "Fixes the coding standard in place.",
         "phpstan": "Static analysis of src/ with PHPStan (see phpstan.dist.neon).",
-        "back-end-audit": "Security advisories of the locked dependencies, then PHPStan. Abandoned packages are reported without failing: doctrine/common comes from API Platform."
+        "back-end-audit": "Security advisories of the locked dependencies, the coding standard, then PHPStan. Abandoned packages are reported without failing: doctrine/common comes from API Platform."
     },
     "conflict": {
         "symfony/symfony": "*"
@@ -115,6 +116,7 @@
     },
     "require-dev": {
         "doctrine/doctrine-fixtures-bundle": "^4.3",
+        "friendsofphp/php-cs-fixer": "^3.95",
         "phpstan/phpstan": "^2.4",
         "phpstan/phpstan-doctrine": "^2.1",
         "phpstan/phpstan-symfony": "^2.1",

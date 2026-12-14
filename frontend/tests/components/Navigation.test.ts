@@ -25,7 +25,7 @@ async function menu() {
 
     const wrapper = await mountSuspended(AppMobileMenu, {
         props: {
-            'open': false,
+            open: false,
             'onUpdate:open': (value: boolean) => wrapper.setProps({ open: value }),
         },
         attachTo: document.body,

@@ -74,7 +74,7 @@ describe('Gallery page', () => {
         await navigateTo('/gallery?category=voiture')
         await flushPromises()
 
-        expect(request()).toMatchObject({ 'itemsPerPage': 24, 'category.slug': 'voiture' })
+        expect(request()).toMatchObject({ itemsPerPage: 24, 'category.slug': 'voiture' })
     })
 
     it('CT-CF-32 · agrees the counter in the singular and opens the lightbox on the chosen tile', async () => {
