@@ -96,8 +96,18 @@ function failureMessage(error: unknown): string {
     return 'Le service est momentanément indisponible. Réessayez dans quelques minutes : votre saisie est conservée.'
 }
 
-/** Checks the fields, sends the message, then shows the confirmation. */
+/**
+ * Checks the fields, sends the message, then shows the confirmation.
+ *
+ * The button stays enabled while sending: a disabled button loses the
+ * focus, which would fall back to the top of the page. A second click is
+ * ignored instead.
+ */
 async function submit(): Promise<void> {
+    if (submitting.value) {
+        return
+    }
+
     formError.value = ''
 
     const message: ContactMessageInput = {
@@ -247,7 +257,7 @@ async function writeAnother(): Promise<void> {
                             </div>
                         </div>
 
-                        <button type="submit" class="btn btn-primary btn-block mt-2" :disabled="submitting">
+                        <button type="submit" class="btn btn-primary btn-block mt-2" :aria-busy="submitting">
                             <span v-if="submitting" class="loading loading-spinner loading-sm" aria-hidden="true" />
                             {{ submitting ? 'Envoi en cours...' : 'Envoyer le message' }}
                         </button>
