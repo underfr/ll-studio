@@ -1,6 +1,6 @@
 # LL Studio business rules
 
-This document lists the rules the application enforces today. They were derived by reading the code of the `main` branch at commit `35c0e0f` (8 October 2026), then checked against the running application whenever possible. They were extended on 16 October 2026 with iteration 7, at commit `c484590`: cookie-based back office session, current account, logout, administrator creation command, login screen and admin layout. The move of the back office to daisyUI (#67) then added the mobile navigation panel.
+This document lists the rules the application enforces today. They were derived by reading the code of the `main` branch at commit `35c0e0f` (8 October 2026), then checked against the running application whenever possible. They were extended on 16 October 2026 with iteration 7, at commit `c484590`: cookie-based back office session, current account, logout, administrator creation command, login screen and admin layout. The move of the back office to daisyUI (#67) then added the mobile navigation panel. They were extended again on 14 December 2026, at commit `3549d1d`, with the back office content management (#90, #92, #93), the contact page and its rate limit (#91) and the inbox (#94, #97).
 
 It is the reference for the tests: **a test verifies a rule**. When a test fails, either the code has a defect or the rule must be revised. A test is never changed to make it pass before deciding which of the two applies.
 
@@ -139,6 +139,7 @@ Source: `security` attributes of the `#[ApiResource]` declarations, `ContentVote
 | RG-MSG-03 | A message is stored as unread. A visitor cannot send it already marked as read. | `ContactMessage::$read`, `contact_message:write` group |
 | RG-MSG-04 | Only the read flag can be changed: the content of a received message cannot be rewritten. | `contact_message:update` group |
 | RG-MSG-05 | The collection is sorted from newest to oldest, 25 items per page, and can be filtered by `read`. | `#[ApiResource]` of `ContactMessage` |
+| RG-MSG-06 | Sending is limited to 5 valid messages per hour and per IP address (sliding window). Beyond that, the API answers 429 with a `Retry-After` header and the French `detail` « Trop de messages envoyés depuis cette connexion. Réessayez dans <n> minutes. » (too many messages sent from this connection, try again in n minutes). A message refused by validation is not counted, and the other addresses are not affected. The limit is lifted in the test environment, where it is checked by a dedicated test. | `ContactMessageProcessor`, `rate_limiter.yaml` |
 
 ## 8. Accounts (RG-USR)
 
@@ -248,7 +249,7 @@ Source: `security` attributes of the `#[ApiResource]` declarations, `ContentVote
 
 ## 18. Back office (RG-ADM)
 
-Rules of iteration 7: access, session and layout. The management screens (#27 to #30, #42) do not exist yet.
+Rules of iteration 7: access, session and layout, then the dialogs shared by the management screens (RG-ADM-13). The rules of each management screen follow in sections 19, 20 and 22.
 
 | ID | Rule | Source |
 |---|---|---|
@@ -264,10 +265,64 @@ Rules of iteration 7: access, session and layout. The management screens (#27 to
 | RG-ADM-10 | Back office pages have their own layout, without the public header and footer: skip link, navigation « Tableau de bord », « Photos », « Albums », « Catégories », « Messages » (dashboard, photos, albums, categories, messages), active section marked with `aria-current` including on its subpages, name of the signed-in account and logout button. From 1024 px upwards, this navigation panel stays open on the side. | `layouts/admin.vue`, `useAdminNavigation` |
 | RG-ADM-11 | A form field has a linked label. When in error, it is marked `aria-invalid` and linked to its message through `aria-describedby`. | `AppField` |
 | RG-ADM-12 | Below 1024 px, the navigation panel is closed and its links cannot be reached. It opens with the « Ouvrir le menu » (open the menu) button, which exposes its state through `aria-expanded`. Once open, focus moves to « Fermer le menu » (close the menu) and the rest of the page is inert. Escape closes it and returns focus to the button; any link in the panel closes it, including the one for the section currently displayed. | `layouts/admin.vue` |
+| RG-ADM-13 | The forms and confirmations that open over a management screen (category form, deletion of a category, an album or a message) are modal dialogs named by their title. On opening, the focus moves to the first field, or to « Annuler » (cancel) in a confirmation, and the rest of the page is inert. Tab and Shift+Tab stay inside, and Escape closes. On close, the focus returns to the button that opened the dialog, or, when the action removed that button with its row, to the message that announces the result. | `AdminDialog`, `utils/focus.ts` |
+
+## 19. Back office, photos (RG-BPH)
+
+Screens of #90 (upload) and #92 (list, publication, deletion, edition).
+
+| ID | Rule | Source |
+|---|---|---|
+| RG-BPH-01 | On the upload form, the chosen file is checked in the browser as soon as it is selected, against the limits of RG-PHO-05 to RG-PHO-08, with messages that name the limit: « Format non accepté. Formats autorisés : JPEG, PNG et WebP. » (format not accepted), « L'image ne doit pas dépasser 8 Mo (fichier choisi : <poids>). » (the image must not exceed 8 MB), « Le fichier n'est pas une image exploitable ou est endommagé. » (not a usable image), « L'image fait <n> px de large, le minimum est 800 px. » (the image is n px wide, the minimum is 800 px), and the same wording for the height and for the maximums. 8 MB means 8,000,000 bytes and every limit is inclusive. Weights are written the French way: « 46 Ko » under 1 MB, « 1,2 Mo » above. A valid file shows its preview with its name, dimensions and weight. The API remains the real barrier. | `utils/photoFile.ts`, `AdminPhotoForm` |
+| RG-BPH-02 | Before any request, the photo form requires the file (on upload only), the title, the alternative text and the category: « Choisissez le fichier de la photo. », « Indiquez le titre de la photo. », « Le texte alternatif est obligatoire pour l'accessibilité. », « Choisissez une catégorie. » (choose the file, give the title, the alternative text is required, choose a category). Each message is written under its field and linked to it, and the focus moves to the first field to fix. A 422 of the API is shown the same way for `imageFile`, `title`, `alt` and `category`, and the alert above the form says « La photo n'a pas été enregistrée : corrigez les champs signalés. » (the photo was not saved, fix the flagged fields). A violation on another property, or any other error, is written in that alert. | `AdminPhotoForm` |
+| RG-BPH-03 | An upload sends the file and the fields as `multipart/form-data` to `POST /api/photos`, with the chosen category and visibility. « Publier la photo sur le site » (publish the photo on the site) is checked by default. The title is stored exactly as typed, a title such as « 2024 » included. After the upload, the form is empty again for the next photo, and the confirmation « La photo « <titre> » a été ajoutée. Vous pouvez en ajouter une autre. » (the photo was added, you can add another one) takes the focus. | `pages/admin/photos/new.vue`, `AdminPhotoForm` |
+| RG-BPH-04 | `/admin/photos` lists every photo, hidden ones included, 24 per page, with its thumbnail and alternative text, its title, its category, a « Publiée » or « Masquée » badge (published, hidden) and its upload date. The count and the number of pages follow the total of the API. The filters (title contains, category, visibility) are applied on submit, go back to the first page and live in the URL (`?title=`, `?category=`, `?visible=`, `?page=`); they are sent to the API as `title`, `category.slug` and `visible`. The page links keep them, and « Tout afficher » (show all) clears them. | `pages/admin/photos/index.vue` |
+| RG-BPH-05 | « Masquer » or « Publier » (hide, publish) on a row sends a `PATCH` of `visible` alone, in `application/merge-patch+json`. The badge and the button label switch in place, the focus stays on the button, and a status message announces « « <titre> » est masquée du site. » or « « <titre> » est publiée sur le site. » (hidden from, published on the site). A hidden photo leaves the public site (RG-VIS-01). | `pages/admin/photos/index.vue` |
+| RG-BPH-06 | « Supprimer » (delete) asks for confirmation in a modal dialog, which says that the photo leaves the site and its albums and that its file is erased. The focus starts on « Annuler »; « Annuler » and Escape delete nothing. Confirming sends `DELETE`, reloads the list and moves the focus to the message « « <titre> » a été supprimée. » (was deleted). When the deleted photo was the last one of its page, the previous page is shown. A failure is written inside the dialog. | `pages/admin/photos/index.vue` |
+| RG-BPH-07 | `/admin/photos/<id>` opens the photo, even hidden, with its fields filled in. The image is shown but cannot be replaced. Saving checks the fields as in RG-BPH-02, then sends a JSON merge patch of the title, alternative text, description, category and visibility; an emptied description is saved as `null`. The confirmation « Les modifications ont été enregistrées. » (the changes were saved) takes the focus. An unknown photo shows « Cette photo n'existe pas ou a été supprimée. » (this photo does not exist or was deleted). | `pages/admin/photos/[id].vue`, `AdminPhotoForm` |
+
+## 20. Back office, albums and categories (RG-BAL)
+
+Screens of #93. Album order and highlighting (#30) do not exist yet.
+
+| ID | Rule | Source |
+|---|---|---|
+| RG-BAL-01 | On creation, the slug of a category or an album is suggested from its name or title: accents removed, lowercase, every run of other characters replaced by a single hyphen, no hyphen at either end (« Aurores Boréales » gives `aurores-boreales`). It follows the name until the slug field is typed in. On edition, it never follows, since it appears in public addresses. Before any request, an empty slug gets « Indiquez le slug. » (give the slug) and a malformed one the message of RG-ALB-02. | `utils/admin.ts`, `pages/admin/categories/index.vue`, `pages/admin/albums/[id].vue` |
+| RG-BAL-02 | `/admin/categories` lists the categories with their name, slug and number of photos. « Nouvelle catégorie » (new category) and « Modifier » (edit) open the form in a dialog (RG-ADM-13). An empty name gets « Indiquez le nom de la catégorie. » (give the name of the category); a duplicate name or slug refused by the API (RG-CAT-01, RG-CAT-02) is written under its field, and the focus moves to the first field in error. After saving, the dialog closes, the table is updated in place, sorted by name, and « Catégorie « <nom> » créée. » or « Catégorie « <nom> » modifiée. » (created, modified) is announced. | `pages/admin/categories/index.vue` |
+| RG-BAL-03 | Deleting a category asks for confirmation. When the API refuses because the category is in use (RG-CAT-04), its message is written in the dialog, which stays open. Otherwise the row disappears and the announcement « Catégorie « <nom> » supprimée. » (deleted) takes the focus. | `pages/admin/categories/index.vue` |
+| RG-BAL-04 | The album form requires a title (« Indiquez le titre de l'album. », give the title of the album), a valid slug (RG-BAL-01) and a category (« Un album doit appartenir à une catégorie. », the message of RG-ALB-03), checked before any request, with the focus on the first field in error. A 422 of the API on these fields is written under them; any other error in the alert above the form. | `pages/admin/albums/[id].vue` |
+| RG-BAL-05 | The photo picker of the album form offers the whole library, hidden photos included and marked « masquée » (hidden). On edition, it starts from the current photos of the album. The album is saved with the full selection, in JSON-LD on creation and as a JSON merge patch on edition (RG-ALB-05): unchecking a photo takes it out of the album without deleting it, checking one adds it, and the others stay. | `pages/admin/albums/[id].vue`, `utils/admin.ts` (`allMembers`) |
+| RG-BAL-06 | The cover menu only offers the selected photos, plus « Aucune : la première photo de l'album » (none: the first photo of the album), saved as no cover. Taking the cover photo out of the selection resets the cover to that choice. | `pages/admin/albums/[id].vue` |
+| RG-BAL-07 | `/admin/albums` lists every album, hidden ones included with a « Masqué » badge (hidden). After a creation or an edition, the list announces « Album « <titre> » créé. » or « Album « <titre> » enregistré. » (created, saved). Deleting an album asks for confirmation, says that its photos are kept, then announces « Album « <titre> » supprimé. Ses photos restent dans la photothèque. » (album deleted, its photos stay in the library, RG-ALB-06). | `pages/admin/albums/index.vue` |
+
+## 21. Contact page (RG-CTC)
+
+Page of #91. The rules of the stored message are those of section 7.
+
+| ID | Rule | Source |
+|---|---|---|
+| RG-CTC-01 | The form asks for a name, an email address, a subject and a message, all required. Before sending, the values are trimmed and checked with the rules of RG-MSG-02: « Merci d'indiquer votre nom. », « Merci d'indiquer votre adresse e-mail. », « Cette adresse e-mail n'est pas valide. Exemple : prenom@exemple.fr » (the domain must contain a dot, as for the API), « Merci d'indiquer un sujet. », « Le message ne peut pas être vide. », « Le message doit compter au moins 10 caractères (actuellement <n>). » (at least 10 characters, currently n), and « <max> caractères au maximum (actuellement <n>). » (at most max characters) over 100, 180, 150 and 5000 characters. Lengths are counted in characters, an emoji counting as one. Each message is linked to its field, the focus moves to the first field in error, and nothing is sent. | `utils/contactMessage.ts`, `pages/contact.vue` |
+| RG-CTC-02 | The message is sent in JSON-LD to `POST /api/contact_messages`. A 422 is written under the fields concerned, with the focus on the first one. A network failure, a 429 (RG-MSG-06) and any other error each show their own message in the alert above the button: « Le message n'a pas pu partir : la connexion au serveur a échoué. [...] » (the message could not leave, the connection failed), the message of the API for the 429, and « Le service est momentanément indisponible. Réessayez dans quelques minutes : votre saisie est conservée. » (the service is temporarily unavailable, your input is kept). The input is never cleared after a failure. | `pages/contact.vue`, `useSendContactMessage` |
+| RG-CTC-03 | Once the message is stored, the confirmation « Message envoyé » (message sent) replaces the form and takes the focus. « Écrire un autre message » (write another message) brings back an empty form, with the focus on « Nom ». | `pages/contact.vue` |
+| RG-CTC-04 | The form holds a trap field, `website`, out of sight, out of the keyboard order (`tabindex="-1"`) and hidden from assistive technologies. A submission that fills it sends nothing and shows the normal confirmation. | `pages/contact.vue` |
+
+## 22. Back office, inbox (RG-BMS)
+
+Screen of #94 and #97.
+
+| ID | Rule | Source |
+|---|---|---|
+| RG-BMS-01 | `/admin/messages` lists the contact messages from newest to oldest, 25 per page, with « Page précédente », « Page X sur Y » and « Page suivante » (previous page, page X of Y, next page). An unread message carries a dot and the hidden prefix « Non lu, » (unread) for screen readers. The « Tous » and « Non lus » filter (all, unread) sends `read=false` to the API and marks the active choice with `aria-current`. The filter, the page and the open message live in the URL (`?read=false&page=2&message=12`), and the page links keep the filter. | `pages/admin/messages/index.vue` |
+| RG-BMS-02 | Opening a message shows its sender, date, address, subject and text, and moves the focus to its heading. Opening an unread message marks it as read, with a `PATCH` of `{ "read": true }` in `application/merge-patch+json`; a failed marking does not prevent reading it. « Marquer comme non lu » (mark as unread) sends `{ "read": false }` and announces « Message marqué comme non lu. »; « Marquer comme lu » does the reverse. | `pages/admin/messages/index.vue` |
+| RG-BMS-03 | The number of unread messages, the `totalItems` of `GET /api/contact_messages?read=false&itemsPerPage=1`, is shown as a badge on the « Messages » link of the navigation, whose accessible name becomes « Messages 2 non lus » (2 unread), on the Messages card of the dashboard (« 2 messages non lus », « 1 message non lu », « Aucun message non lu ») and under the inbox title. Every marking and every deletion refreshes it without reloading the page; a failed refresh keeps the last known value. | `useUnreadMessages`, `layouts/admin.vue`, `pages/admin/index.vue` |
+| RG-BMS-04 | « Supprimer » opens the confirmation « Supprimer ce message ? » (delete this message, RG-ADM-13), with the focus on « Annuler ». Cancelling deletes nothing. Confirming sends `DELETE`, closes the dialog, reloads the list with its filter and announces « Message supprimé. » (message deleted); a 404 counts as already deleted. Any other failure keeps the dialog open with « La suppression a échoué. Réessayez dans un instant. » (the deletion failed), an error cleared when the dialog is opened again. | `pages/admin/messages/index.vue` |
+| RG-BMS-05 | A message that cannot be found (`?message=<unknown id>`) shows « Ce message est introuvable : il a peut-être été supprimé. » (this message cannot be found); any other failure « Le message n'a pas pu être ouvert. Réessayez dans un instant. » (the message could not be opened). | `pages/admin/messages/index.vue` |
+| RG-BMS-06 | « Répondre par e-mail » (reply by email) is a `mailto:` link to the sender with the subject « Re: <sujet> ». The address typed by the visitor is percent-encoded, except for the `@`, so that the link only ever targets that address. | `pages/admin/messages/index.vue` |
+| RG-BMS-07 | Below 1024 px, the list and the open message are never shown together: opening a message hides the list, and « Retour à la liste » (back to the list) brings it back. | `pages/admin/messages/index.vue` |
 
 ---
 
-## 19. Points pending decision (RG-Q)
+## 23. Points pending decision (RG-Q)
 
 Observed behaviors whose intent has not been established. The corresponding tests stay **pending** until a decision is made, so as not to lock in a defect.
 
@@ -278,14 +333,14 @@ Observed behaviors whose intent has not been established. The corresponding test
 | RG-Q-03 | The author (`owner`) of a photo or an album is exposed to anonymous visitors as an IRI `/api/users/<id>`. | Should it be removed from the public views? |
 | RG-Q-04 | The filters of the gallery and of `/albums` offer every category, including empty ones, and the gallery has no empty state (issue #24). | Hide empty categories, or provide an empty state? |
 | RG-Q-05 | The API description announces 20 items per page and a plain JSON format. In reality, page sizes are set per resource and `Accept: application/json` is rejected. | Fix the documentation or the configuration? |
-| RG-Q-06 | Album and category slugs are not generated from the title: they must be typed in. | Should they be generated automatically? |
+| RG-Q-06 | Album and category slugs are not generated from the title: they must be typed in. | Should they be generated automatically? **Partly answered on 14 December 2026** (#93): the back office suggests them (RG-BAL-01), the API still requires them. |
 | RG-Q-07 | An album created through the API has no author, unlike a photo. | Should it have one? |
 | RG-Q-08 | A non-admin account cannot create anything, but can edit what it owns. With a single administrator, the notion of owner serves no purpose today. | Is the multi-author model intended? |
 | RG-Q-09 | An administrator can delete their own account, including the last administrator. | Should this be forbidden? |
-| RG-Q-10 | Sending a message has neither rate limiting nor bot protection. | To be handled with the Contact page (issue #41)? |
+| RG-Q-10 | Sending a message had neither rate limiting nor bot protection. | **Decided on 14 December 2026** (#41, PR #91): 5 messages per hour and per address (RG-MSG-06) and a trap field (RG-CTC-04), without a CAPTCHA. |
 | RG-Q-11 | The cover of an album can be a hidden photo or a photo that does not belong to the album. | Should validation reject it? |
 | RG-Q-12 | « Albums en vedette » (featured albums) shows the 4 most recent albums, with no notion of featuring (issue #30). | Is this accepted as a temporary behavior? |
 
-## 20. Out of scope
+## 24. Out of scope
 
-Not covered here, because they do not exist yet: the back office management screens (issues #27 to #30, #42), the contact form (#41), the legal notice (#43) and internationalization (#50). Their rules will be added to this document as the iterations progress.
+Not covered here, because they do not exist yet: album order and highlighting (#30), replying from the back office and email notifications of new messages (they need a mail service), the legal notice (#43) and internationalization (#50). Their rules will be added to this document as the iterations progress.

@@ -9,9 +9,12 @@ use App\Factory\UserFactory;
 use App\Tests\Functional\FunctionalTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestDox;
+use Symfony\Component\RateLimiter\RateLimiterFactory;
+use Symfony\Component\RateLimiter\Storage\InMemoryStorage;
+use Symfony\Component\Yaml\Yaml;
 
 /**
- * Contact messages, business rules RG-MSG.
+ * Contact messages, business rules RG-MSG, rate limit included (RG-MSG-06).
  *
  * The expected messages repeat the exact strings of the entity, typographic
  * apostrophe included.
@@ -131,5 +134,52 @@ final class ContactMessageTest extends FunctionalTestCase
         $sorted = $dates;
         rsort($sorted);
         self::assertSame($sorted, $dates);
+    }
+
+    /**
+     * The test environment lifts the limit (no_limit policy), since the other
+     * tests send many messages from the same address. This test puts back the
+     * policy configured for the other environments, read from
+     * config/packages/rate_limiter.yaml so that a change of the limit shows here.
+     */
+    #[TestDox('CT-FB-75 · a sixth valid message within the hour gets a 429, invalid messages do not count, another address is not affected')]
+    public function testRateLimit(): void
+    {
+        $client = $this->anonymous();
+        // One kernel for the whole test: a reboot would drop the limiter set below.
+        $client->disableReboot();
+
+        $file = static::getContainer()->getParameter('kernel.project_dir').'/config/packages/rate_limiter.yaml';
+        $policy = Yaml::parseFile($file)['framework']['rate_limiter']['contact_message'];
+        static::getContainer()->set('limiter.contact_message', new RateLimiterFactory(['id' => 'contact_message', ...$policy], new InMemoryStorage()));
+
+        $send = static fn (array $message, string $address = '198.51.100.10') => $client->request('POST', '/api/contact_messages', [
+            'json' => $message,
+            'headers' => ['REMOTE_ADDR' => $address],
+        ]);
+
+        // Refused by validation first: if it counted, the fifth valid message would be refused.
+        $send([...self::VALID_MESSAGE, 'email' => 'not-an-address']);
+        self::assertResponseStatusCodeSame(422);
+
+        for ($sent = 1; $sent <= 5; ++$sent) {
+            $send(self::VALID_MESSAGE);
+            self::assertResponseStatusCodeSame(201, \sprintf('valid message no. %d', $sent));
+        }
+
+        $refused = $send(self::VALID_MESSAGE);
+        self::assertResponseStatusCodeSame(429);
+        // About an hour: the window opened with the first valid message.
+        self::assertEqualsWithDelta(3600, (int) ($refused->getHeaders(false)['retry-after'][0] ?? 0), 5);
+        self::assertMatchesRegularExpression(
+            '/^Trop de messages envoyés depuis cette connexion\. Réessayez dans \d+ minutes\.$/',
+            $refused->toArray(false)['detail'] ?? '',
+        );
+
+        $send(self::VALID_MESSAGE, '198.51.100.20');
+        self::assertResponseStatusCodeSame(201);
+
+        // Five from the first address, one from the second: the refused ones stored nothing.
+        self::assertSame(6, ContactMessageFactory::count());
     }
 }
