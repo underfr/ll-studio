@@ -234,7 +234,7 @@ Writing rules specific to Cypress:
 | CT-FB-60 | RG-CAT-01, RG-CAT-02 | Valid creation; duplicate name; duplicate slug; invalid slug | 201; then 422 with the expected message |
 | CT-FB-61 | RG-CAT-03 | 30 categories | all returned at once, sorted by name |
 | CT-FB-62 | RG-CAT-04 | `DELETE` of a category with nothing attached | 204 |
-| CT-FB-63 | RG-CAT-04, RG-Q-01 | `DELETE` of a category in use | deletion refused; expected status code **pending decision** |
+| CT-FB-63 | RG-CAT-04, RG-Q-01 | `DELETE` of a category in use | 409 with the French message in `detail`; the category is still there |
 
 **Contact messages, P1**
 

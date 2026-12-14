@@ -128,7 +128,7 @@ Source: `security` attributes of the `#[ApiResource]` declarations, `ContentVote
 | RG-CAT-01 | The name is required, unique, 50 characters at most. Message on a duplicate: « Cette catégorie existe déjà. » | `Category::$name` |
 | RG-CAT-02 | The slug is required, unique, 60 characters at most, in the same format as album slugs. Message on a duplicate: « Ce slug est déjà utilisé. » | `Category::$slug` |
 | RG-CAT-03 | The collection is not paginated and is sorted by name in ascending order. | `#[ApiResource]` of `Category` |
-| RG-CAT-04 | A category that still has photos or albums attached cannot be deleted. | `ON DELETE RESTRICT` |
+| RG-CAT-04 | A category that still has photos or albums attached cannot be deleted. The API answers 409, with a French message in `detail` that says how many photos and albums are attached (decided in #88). | `CategoryRemoveProcessor`, `ON DELETE RESTRICT` as a safety net |
 
 ## 7. Contact messages (RG-MSG)
 
@@ -273,7 +273,7 @@ Observed behaviors whose intent has not been established. The corresponding test
 
 | ID | Observation | Question |
 |---|---|---|
-| RG-Q-01 | Deleting a category that is still in use hits a database constraint. The HTTP response is not handled and is likely to be a 500. | Which response is expected: 409 or 422, and with which message? |
+| RG-Q-01 | Deleting a category that is still in use hit a database constraint and answered 500. | **Decided on 14 December 2026** (#88, PR #89): 409 with a French message, see RG-CAT-04. |
 | RG-Q-02 | The image file of a hidden photo can still be downloaded through its direct URL, while the photo itself returns 404. | Should the files be protected? |
 | RG-Q-03 | The author (`owner`) of a photo or an album is exposed to anonymous visitors as an IRI `/api/users/<id>`. | Should it be removed from the public views? |
 | RG-Q-04 | The filters of the gallery and of `/albums` offer every category, including empty ones, and the gallery has no empty state (issue #24). | Hide empty categories, or provide an empty state? |
