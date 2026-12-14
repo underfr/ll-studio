@@ -14,6 +14,7 @@
  */
 const { links, isActive } = useAdminNavigation()
 const { account, logout } = useSession()
+const unread = useUnreadMessages()
 const route = useRoute()
 
 const menuOpen = ref(false)
@@ -91,6 +92,7 @@ const onWidthChange = (query: MediaQueryListEvent) => {
 }
 
 onMounted(() => {
+    unread.refresh()
     document.addEventListener('keydown', onKeydown)
     wideScreen = window.matchMedia('(min-width: 1024px)')
     wideScreen.addEventListener('change', onWidthChange)
@@ -194,6 +196,13 @@ async function signOut(): Promise<void> {
                                 @click="closeMenu(false)"
                             >
                                 {{ link.label }}
+                                <!-- Read with the link: "Messages, 2 non lus". -->
+                                <span
+                                    v-if="link.path === '/admin/messages' && unread.count.value"
+                                    class="nav__badge badge badge-sm badge-primary ml-auto"
+                                >
+                                    {{ unread.count.value }}<span class="sr-only"> non lus</span>
+                                </span>
                             </NuxtLink>
                         </li>
                     </ul>
