@@ -78,6 +78,11 @@ const busy = ref<string | null>(null)
  * on its button, whose label now offers the opposite action.
  */
 async function toggleVisibility(photo: Photo): Promise<void> {
+    // Not `disabled` on the button: Chromium drops the focus of a disabled element.
+    if (busy.value === photo['@id']) {
+        return
+    }
+
     busy.value = photo['@id']
     notice.value = ''
 
@@ -272,7 +277,7 @@ function formatDate(date: string | undefined): string {
                                     <button
                                         type="button"
                                         class="btn btn-ghost btn-sm"
-                                        :disabled="busy === photo['@id']"
+                                        :aria-busy="busy === photo['@id']"
                                         @click="toggleVisibility(photo)"
                                     >
                                         {{ photo.visible ? 'Masquer' : 'Publier' }}<span class="sr-only"> « {{ photo.title }} »</span>
