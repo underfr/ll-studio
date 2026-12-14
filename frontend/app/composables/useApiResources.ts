@@ -2,6 +2,7 @@ import type {
     Album,
     Category,
     CollectionParams,
+    ContactMessage,
     JsonLdCollection,
     Photo,
 } from '~/types/api'
@@ -102,4 +103,28 @@ export async function useAlbum(slug: () => string) {
 /** Categories. The collection is not paginated: it fits in one request. */
 export function useCategories() {
     return useApiFetch<JsonLdCollection<Category>>('/api/categories')
+}
+
+/** Fields a visitor fills in on the contact form. */
+export type ContactMessageInput = Pick<ContactMessage, 'name' | 'email' | 'subject' | 'message'>
+
+/**
+ * Sending of the public contact form (issue #41), the only write operation
+ * open to visitors. The $fetch instance is taken during setup: called later
+ * from an event handler, useNuxtApp() could no longer reach it.
+ *
+ * @returns send(message), which resolves with the stored message and throws
+ *          the $fetch error otherwise: 422 with one violation per invalid
+ *          field, 429 when too many messages came from the same connection,
+ *          no status at all when the network failed
+ */
+export function useSendContactMessage() {
+    const api = useNuxtApp().$api as typeof $fetch
+
+    return (message: ContactMessageInput) => api<ContactMessage>('/api/contact_messages', {
+        method: 'POST',
+        body: message,
+        // The only input format the API accepts: plain JSON gets a 415.
+        headers: { 'Content-Type': 'application/ld+json' },
+    })
 }
