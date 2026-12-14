@@ -176,10 +176,9 @@ const shortDate = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'sho
 const longDate = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeStyle: 'short' })
 
 /**
- * mailto: link to the sender. The address comes from a visitor: the email
- * pattern accepts "?", "&" and "=" before the "@", which could otherwise add
- * a header to the draft, such as a hidden copy. It is therefore encoded,
- * except for the "@" that mail clients expect.
+ * mailto: link to the sender. The address is typed by a visitor: it is
+ * percent-encoded, except for the "@" that mail clients expect, so that the
+ * link only ever targets that address.
  *
  * @param subject subject to fill in, for a reply
  */
