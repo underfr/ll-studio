@@ -14,6 +14,9 @@
  * input itself rather than to the wrapper: that is what password managers
  * and assistive technologies target.
  *
+ * With `rows`, the field becomes a multi-line textarea (contact message,
+ * descriptions), with the same label, border and error handling.
+ *
  * Exposes `focus()`, so that a form can move the focus to its first invalid
  * field.
  */
@@ -29,12 +32,15 @@ withDefaults(defineProps<{
     type?: 'text' | 'email' | 'password' | 'search' | 'tel' | 'url'
     /** Error message. Its presence alone puts the field in error. */
     error?: string
+    /** Visible lines of a textarea; without it, the field is a one-line input. */
+    rows?: number
 }>(), {
     type: 'text',
     error: '',
+    rows: undefined,
 })
 
-const input = ref<HTMLInputElement | null>(null)
+const input = ref<HTMLInputElement | HTMLTextAreaElement | null>(null)
 
 // useId guarantees identifiers that are stable between server and client
 // rendering.
@@ -48,7 +54,21 @@ defineExpose({ focus: () => input.value?.focus() })
     <div class="field fieldset" :class="{ 'field--error': error }">
         <label :for="id" class="field__label fieldset-legend">{{ label }}</label>
 
+        <textarea
+            v-if="rows"
+            :id="id"
+            ref="input"
+            v-model="value"
+            v-bind="$attrs"
+            :rows="rows"
+            class="field__input textarea w-full"
+            :class="error ? 'textarea-error' : 'border-base-content/50'"
+            :aria-invalid="error ? 'true' : undefined"
+            :aria-describedby="error ? errorId : undefined"
+        />
+
         <input
+            v-else
             :id="id"
             ref="input"
             v-model="value"
