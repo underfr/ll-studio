@@ -30,12 +30,15 @@ withDefaults(defineProps<{
     label: string
     /** HTML input type; drives the mobile keyboard and password managers. */
     type?: 'text' | 'email' | 'password' | 'search' | 'tel' | 'url'
+    /** Help text shown under the label and read with the input. */
+    hint?: string
     /** Error message. Its presence alone puts the field in error. */
     error?: string
     /** Visible lines of a textarea; without it, the field is a one-line input. */
     rows?: number
 }>(), {
     type: 'text',
+    hint: '',
     error: '',
     rows: undefined,
 })
@@ -45,6 +48,7 @@ const input = ref<HTMLInputElement | HTMLTextAreaElement | null>(null)
 // useId guarantees identifiers that are stable between server and client
 // rendering.
 const id = useId()
+const hintId = `${id}-hint`
 const errorId = `${id}-error`
 
 defineExpose({ focus: () => input.value?.focus() })
@@ -53,6 +57,10 @@ defineExpose({ focus: () => input.value?.focus() })
 <template>
     <div class="field fieldset" :class="{ 'field--error': error }">
         <label :for="id" class="field__label fieldset-legend">{{ label }}</label>
+
+        <p v-if="hint" :id="hintId" class="field__hint text-sm text-base-content/70">
+            {{ hint }}
+        </p>
 
         <textarea
             v-if="rows"
@@ -64,7 +72,7 @@ defineExpose({ focus: () => input.value?.focus() })
             class="field__input textarea w-full"
             :class="error ? 'textarea-error' : 'border-base-content/50'"
             :aria-invalid="error ? 'true' : undefined"
-            :aria-describedby="error ? errorId : undefined"
+            :aria-describedby="[hint && hintId, error && errorId].filter(Boolean).join(' ') || undefined"
         />
 
         <input
@@ -77,7 +85,7 @@ defineExpose({ focus: () => input.value?.focus() })
             class="field__input input w-full"
             :class="error ? 'input-error' : 'border-base-content/50'"
             :aria-invalid="error ? 'true' : undefined"
-            :aria-describedby="error ? errorId : undefined"
+            :aria-describedby="[hint && hintId, error && errorId].filter(Boolean).join(' ') || undefined"
         >
 
         <p v-if="error" :id="errorId" class="field__error text-sm text-error">
