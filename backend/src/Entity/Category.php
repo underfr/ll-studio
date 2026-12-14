@@ -16,6 +16,7 @@ use ApiPlatform\Metadata\Patch;
 use ApiPlatform\Metadata\Post;
 use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use App\Repository\CategoryRepository;
+use App\State\CategoryRemoveProcessor;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
@@ -45,8 +46,9 @@ use Symfony\Component\Validator\Constraints as Assert;
             security: "is_granted('ROLE_ADMIN')",
             openapi: new OpenApiOperation(
                 summary: 'Delete a category',
-                description: 'Fails while photos or albums are still attached to it (ON DELETE RESTRICT constraint).',
+                description: 'Refused with a 409 while photos or albums are still attached to it: `detail` says how many, in French.',
             ),
+            processor: CategoryRemoveProcessor::class,
         ),
     ],
     normalizationContext: ['groups' => ['category:read']],
