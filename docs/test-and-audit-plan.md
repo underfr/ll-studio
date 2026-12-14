@@ -131,7 +131,7 @@ What the tests found, and the follow-up:
 
 | Finding | Follow-up |
 |---|---|
-| Deleting a category that is still in use causes a 500 error | Open point RG-Q-01, test pending |
+| Deleting a category that is still in use causes a 500 error | Open point RG-Q-01 decided: 409 with a French message, fixed on `main` (#88); the pending test can be completed |
 | The API rejects `Accept: application/json` although its documentation advertises it | Open point RG-Q-05, test pending |
 | A lightbox mounted already open stayed invisible, a regression from the migration to daisyUI | Fixed on `main` (#71), without touching the test |
 | VichUploader attributes imported from a deprecated namespace | Fixed on `main` (#59) |
