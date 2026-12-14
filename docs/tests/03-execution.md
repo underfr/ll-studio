@@ -87,7 +87,7 @@ Each of these situations was met while writing the tests.
 
 Synchronization with `main` at commit `3549d1d`, through pull request #87 (opened on 12 December, then brought up to date). Merges without conflict. `main` brought the CI and the production stack (#76), the English codebase (#78), the security updates and the back-end audit (#77, #80), the quality tooling (#85), the photo MCP server (#82, #84), generated demo images (#86), then the back office content management: photo upload and photo management (#90, #92), albums and categories (#93), the refusal to delete a category in use (#89), the public contact page (#91) and the inbox (#94, #97).
 
-- **What broke**: nothing. The tests rely on roles, labels and hook classes, and the pages they cover kept them.
+- **What broke**: CT-E2E-19 looked for the link named exactly "Messages" in the mobile menu. Since #94 the link also carries the unread badge, so its accessible name is "Messages 2 non lus" with the fixtures. The behavior is right; the test now matches a name that starts with "Messages". The other tests rely on roles, labels and hook classes, which the pages kept.
 - **Decision applied**: RG-Q-01 was decided in #88 (409 with a French message). CT-FB-63 now checks the code and the message, and is no longer incomplete; RG-CAT-04 and the plan say so.
 - **Not covered yet**: the new back office screens (photos, albums, categories, inbox), the contact form and the rate limit of `POST /api/contact_messages` have no tests on this branch. The business rules and the cases to cover are listed in the description of each pull request (#90 to #94); writing them is the next campaign. RG-Q-02 (file of a hidden photo reachable by its direct URL) is tracked as a known limit.
 - **Runs**: PHPUnit and Vitest locally, Cypress in the CI of #87 (locally, the development stack runs on other ports this time and the end-to-end campaign would have reset the data being reviewed).
@@ -96,7 +96,7 @@ Synchronization with `main` at commit `3549d1d`, through pull request #87 (opene
 |---|---|---|
 | PHP, unit and functional | 246 | green, 1 pending decision (RG-Q-05) |
 | Front-end unit and component | 113 | all green |
-| End to end | 19 | run by the CI of #87 |
+| End to end | 19 | all green in the CI of #87, after the fix of CT-E2E-19 |
 
 ## Synchronization of 16 October 2026, after #33
 

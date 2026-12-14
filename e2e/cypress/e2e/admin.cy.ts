@@ -83,7 +83,8 @@ describe('Back office', () => {
 
         cy.realPress('Enter')
         cy.findByRole('navigation', { name: 'Navigation de l\'administration' }).within(() => {
-            cy.findByRole('link', { name: 'Messages' }).click()
+            // The link also carries the unread badge, "Messages 2 non lus" with the fixtures (#94).
+            cy.findByRole('link', { name: /^Messages/ }).click()
         })
         cy.location('pathname').should('eq', '/admin/messages')
         cy.findByRole('button', { name: 'Ouvrir le menu' }).should('have.attr', 'aria-expanded', 'false')
