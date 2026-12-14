@@ -40,8 +40,11 @@ const pageCount = computed(() => Math.max(1, Math.ceil((messages.value?.totalIte
 
 /** Text of the live region: confirms an action that moves nothing on screen. */
 const notice = ref('')
-/** Failure of an action on the open message (mark, delete). */
+/** Failure of the read / unread change on the open message. */
 const actionError = ref('')
+/** Deletion confirmation, and its failure shown inside the dialog. */
+const deleteOpen = ref(false)
+const deleteError = ref('')
 /*
  * A request is running on the open message. The buttons are not disabled
  * meanwhile: a disabled button loses the focus, which would fall back to
@@ -95,7 +98,6 @@ const { data: selected, status: selectedStatus, error: selectedError } = await u
 
 const detailTitle = useTemplateRef<HTMLElement>('detailTitle')
 const listTitle = useTemplateRef<HTMLElement>('listTitle')
-const confirmDialog = useTemplateRef<HTMLDialogElement>('confirmDialog')
 
 /*
  * Focus: an opened message takes it, so that the screen reader reads it
@@ -139,17 +141,32 @@ async function toggleRead(): Promise<void> {
     }
 }
 
-/** Deletes the open message once the dialog is confirmed, then goes back to the list. */
+/** Opens the deletion confirmation. */
+function askDelete(): void {
+    deleteError.value = ''
+    deleteOpen.value = true
+}
+
+/**
+ * Deletes the open message once the dialog is confirmed, then goes back to
+ * the list. On failure the dialog stays open with the reason.
+ */
 async function deleteMessage(): Promise<void> {
     if (!selected.value || busy.value) {
         return
     }
 
     busy.value = true
+    deleteError.value = ''
 
     try {
-        await request(`/api/contact_messages/${selected.value.id}`, { method: 'DELETE' })
-        confirmDialog.value?.close()
+        await request(`/api/contact_messages/${selected.value.id}`, { method: 'DELETE' }).catch((error) => {
+            // Already deleted elsewhere: the goal is reached all the same.
+            if (errorStatus(error) !== 404) {
+                throw error
+            }
+        })
+        deleteOpen.value = false
         lastOpenedId = null
         notice.value = 'Message supprimé.'
         await navigateTo({ query: { ...route.query, message: undefined } })
@@ -164,8 +181,7 @@ async function deleteMessage(): Promise<void> {
         listTitle.value?.focus()
     }
     catch {
-        confirmDialog.value?.close()
-        actionError.value = 'La suppression a échoué. Réessayez.'
+        deleteError.value = 'La suppression a échoué. Réessayez dans un instant.'
     }
     finally {
         busy.value = false
@@ -337,7 +353,7 @@ const unreadLabel = computed(() => {
                             <button type="button" class="btn btn-sm" @click="toggleRead">
                                 {{ selected.read ? 'Marquer comme non lu' : 'Marquer comme lu' }}
                             </button>
-                            <button type="button" class="btn btn-sm btn-error btn-outline" @click="confirmDialog?.showModal()">
+                            <button type="button" class="btn btn-sm btn-error btn-outline" @click="askDelete">
                                 Supprimer
                             </button>
                         </div>
@@ -346,24 +362,21 @@ const unreadLabel = computed(() => {
             </section>
         </div>
 
-        <!--
-            Native dialog: showModal() keeps the focus inside, Escape closes it,
-            and the focus goes back to the "Supprimer" button. "Annuler" comes
-            first and takes the focus, so that Enter does not delete by mistake.
-        -->
-        <dialog ref="confirmDialog" class="modal" aria-labelledby="delete-title">
-            <div class="modal-box">
-                <h2 id="delete-title" class="font-display text-2xl">Supprimer ce message ?</h2>
-                <p class="mt-3 text-sm">
-                    Le message de {{ selected?.name }} sera effacé définitivement.
-                </p>
-                <div class="modal-action">
-                    <button type="button" class="btn btn-sm" autofocus @click="confirmDialog?.close()">Annuler</button>
-                    <button type="button" class="btn btn-sm btn-error" @click="deleteMessage">
-                        {{ busy ? 'Suppression...' : 'Supprimer définitivement' }}
-                    </button>
-                </div>
+        <!-- "Annuler" comes first and takes the focus, so that Enter does not delete by mistake. -->
+        <AdminDialog v-model:open="deleteOpen" title="Supprimer ce message ?">
+            <p>Le message de {{ selected?.name }} sera effacé définitivement.</p>
+
+            <div class="empty:absolute" role="alert">
+                <div v-if="deleteError" class="alert alert-error alert-soft text-sm">{{ deleteError }}</div>
             </div>
-        </dialog>
+
+            <div class="modal-action">
+                <button type="button" class="btn btn-ghost" @click="deleteOpen = false">Annuler</button>
+                <button type="button" class="btn btn-error" @click="deleteMessage">
+                    <span v-if="busy" class="loading loading-spinner loading-sm" aria-hidden="true" />
+                    Supprimer définitivement
+                </button>
+            </div>
+        </AdminDialog>
     </section>
 </template>
