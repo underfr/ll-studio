@@ -1,6 +1,6 @@
 /**
  * Focus management for panels and modal windows: public mobile menu, back
- * office panel, lightbox.
+ * office panel, lightbox, back office dialogs.
  */
 
 /**
@@ -35,14 +35,17 @@ export function focusWhenVisible(element: HTMLElement | null | undefined, attemp
  * interface instead of looping.
  *
  * @param event keydown event; anything other than Tab is ignored
- * @param container element whose links and enabled buttons hold the focus
+ * @param container element whose links, enabled buttons and enabled form
+ *                  fields hold the focus
  */
 export function trapFocus(event: KeyboardEvent, container: HTMLElement | null): void {
     if (event.key !== 'Tab' || !container) {
         return
     }
 
-    const focusables = container.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')
+    const focusables = container.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])',
+    )
 
     if (focusables.length === 0) {
         return

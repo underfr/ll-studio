@@ -40,7 +40,10 @@ frontend/
 | `/contact` | contact page (the form comes with issue #41) | server |
 | `/admin/login` | back-office login; `?redirect=` returns to the requested page, `?reason=expired` or `?reason=denied` explains why the visitor is here | browser |
 | `/admin` | dashboard | browser |
-| `/admin/photos`, `/admin/albums`, `/admin/categories`, `/admin/messages` | management screens, being built | browser |
+| `/admin/photos` | photo list: thumbnails, filters `?title=`, `?category=<slug>`, `?visible=true\|false`, `?page=`; publish or hide, delete after confirmation | browser |
+| `/admin/photos/new` | photo upload: file checked in the browser, preview, metadata | browser |
+| `/admin/photos/<id>` | photo edition: title, alternative text, description, category, visibility | browser |
+| `/admin/albums`, `/admin/categories`, `/admin/messages` | management screens, being built | browser |
 
 ## Key concepts
 
