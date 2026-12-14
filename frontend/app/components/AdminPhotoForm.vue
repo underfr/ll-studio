@@ -1,19 +1,25 @@
 <script setup lang="ts">
 /**
- * Photo upload form (issue #29): image file with a preview, title,
+ * Photo form: upload (issue #29) or edition (issue #27) of the title,
  * alternative text, description, category and visibility.
  *
- * The file is checked in the browser against the limits of the API (see
- * utils/photoFile.ts), then sent as multipart/form-data. Every error is
- * written under its field and linked to it, whether it comes from the
- * browser or from a 422 of the API; on submit, the focus goes to the first
- * field to fix.
+ * On upload, the file is checked in the browser against the limits of the
+ * API (see utils/photoFile.ts), then sent as multipart/form-data. On
+ * edition, the API takes no file: the current image is shown and the fields
+ * are sent as a JSON merge patch. Every error is written under its field and
+ * linked to it, whether it comes from the browser or from a 422 of the API;
+ * on submit, the focus goes to the first field to fix.
  *
- * Emits `saved` with the created photo.
+ * Emits `saved` with the photo returned by the API.
  */
 import type AppField from '~/components/AppField.vue'
 import type { ApiError, Photo } from '~/types/api'
 import type { ImageSize } from '~/utils/photoFile'
+
+const props = defineProps<{
+    /** Photo to edit; without it, the form uploads a new one. */
+    photo?: Photo
+}>()
 
 const emit = defineEmits<{ saved: [photo: Photo] }>()
 
@@ -26,7 +32,13 @@ type Field = 'imageFile' | 'title' | 'alt' | 'category'
 /** Fields in the order of the page, to focus the first one in error. */
 const FIELDS: Field[] = ['imageFile', 'title', 'alt', 'category']
 
-const form = reactive({ title: '', alt: '', description: '', category: '', visible: true })
+const form = reactive({
+    title: props.photo?.title ?? '',
+    alt: props.photo?.alt ?? '',
+    description: props.photo?.description ?? '',
+    category: props.photo?.category?.['@id'] ?? '',
+    visible: props.photo?.visible ?? true,
+})
 const errors = reactive<Record<Field, string>>({ imageFile: '', title: '', alt: '', category: '' })
 const formError = ref('')
 const submitting = ref(false)
@@ -116,9 +128,12 @@ function focusField(field: Field): void {
 
 /** Checks every field in the browser, with the rules of the API. */
 function validate(): void {
-    errors.imageFile = file.value
-        ? photoFileError(file.value, size.value)
-        : 'Choisissez le fichier de la photo.'
+    if (!props.photo) {
+        errors.imageFile = file.value
+            ? photoFileError(file.value, size.value)
+            : 'Choisissez le fichier de la photo.'
+    }
+
     errors.title = form.title.trim() ? '' : 'Indiquez le titre de la photo.'
     errors.alt = form.alt.trim() ? '' : 'Le texte alternatif est obligatoire pour l\'accessibilité.'
     errors.category = form.category ? '' : 'Choisissez une catégorie.'
@@ -148,7 +163,31 @@ function buildBody(): FormData {
 }
 
 /**
- * Shows the errors of a refused upload: the violations of a 422 under their
+ * Sends the form: an upload in multipart, or a partial update. API Platform
+ * only accepts application/merge-patch+json on PATCH, and answers 415 to
+ * application/json.
+ */
+function save(): Promise<Photo> {
+    if (!props.photo) {
+        return request<Photo>('/api/photos', { method: 'POST', body: buildBody() })
+    }
+
+    return request<Photo>(props.photo['@id'], {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/merge-patch+json' },
+        body: {
+            title: form.title.trim(),
+            alt: form.alt.trim(),
+            // An emptied description is removed, not kept as an empty text.
+            description: form.description.trim() || null,
+            category: form.category,
+            visible: form.visible,
+        },
+    })
+}
+
+/**
+ * Shows the errors of a refused save: the violations of a 422 under their
  * fields, anything else above the form.
  */
 function showApiErrors(error: unknown): void {
@@ -176,7 +215,7 @@ function showApiErrors(error: unknown): void {
         : 'La photo n\'a pas été enregistrée : corrigez les champs signalés.'
 }
 
-/** Checks the form, uploads the photo, then hands it to the page. */
+/** Checks the form, saves the photo, then hands it to the page. */
 async function submit(): Promise<void> {
     formError.value = ''
     validate()
@@ -192,7 +231,7 @@ async function submit(): Promise<void> {
     submitting.value = true
 
     try {
-        emit('saved', await request<Photo>('/api/photos', { method: 'POST', body: buildBody() }))
+        emit('saved', await save())
     }
     catch (error) {
         showApiErrors(error)
@@ -222,7 +261,19 @@ async function submit(): Promise<void> {
             </div>
         </div>
 
-        <div class="field fieldset" :class="{ 'field--error': errors.imageFile }">
+        <!-- The API cannot replace the file of an existing photo: it is only shown. -->
+        <figure v-if="photo" class="flex flex-col gap-2">
+            <img
+                :src="mediaUrl(photo.contentUrl)"
+                :alt="photo.alt"
+                class="max-h-72 w-fit max-w-full rounded-box border border-base-300 object-contain"
+            >
+            <figcaption class="text-sm text-base-content/70">
+                Fichier : {{ photo.filePath }}. L'image ne peut pas être remplacée : pour en changer, ajoutez une nouvelle photo.
+            </figcaption>
+        </figure>
+
+        <div v-else class="field fieldset" :class="{ 'field--error': errors.imageFile }">
             <label :for="ids.file" class="field__label fieldset-legend">Fichier de la photo</label>
             <p :id="ids.fileHint" class="text-sm text-base-content/70">{{ FILE_HINT }}</p>
 
@@ -337,7 +388,8 @@ async function submit(): Promise<void> {
 
         <button type="submit" class="btn btn-primary mt-2 self-start" :disabled="submitting">
             <span v-if="submitting" class="loading loading-spinner loading-sm" aria-hidden="true" />
-            {{ submitting ? 'Envoi en cours...' : 'Ajouter la photo' }}
+            <template v-if="photo">{{ submitting ? 'Enregistrement...' : 'Enregistrer les modifications' }}</template>
+            <template v-else>{{ submitting ? 'Envoi en cours...' : 'Ajouter la photo' }}</template>
         </button>
     </form>
 </template>
