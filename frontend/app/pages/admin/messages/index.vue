@@ -175,9 +175,18 @@ async function deleteMessage(): Promise<void> {
 const shortDate = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' })
 const longDate = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeStyle: 'short' })
 
-/** Reply link opening the mail client, subject already filled in. */
-function replyLink(message: ContactMessage): string {
-    return `mailto:${message.email}?subject=${encodeURIComponent(`Re: ${message.subject}`)}`
+/**
+ * mailto: link to the sender. The address comes from a visitor: the email
+ * pattern accepts "?", "&" and "=" before the "@", which could otherwise add
+ * a header to the draft, such as a hidden copy. It is therefore encoded,
+ * except for the "@" that mail clients expect.
+ *
+ * @param subject subject to fill in, for a reply
+ */
+function mailLink(message: ContactMessage, subject?: string): string {
+    const address = encodeURIComponent(message.email).replace('%40', '@')
+
+    return subject === undefined ? `mailto:${address}` : `mailto:${address}?subject=${encodeURIComponent(subject)}`
 }
 
 const unreadLabel = computed(() => {
@@ -313,7 +322,7 @@ const unreadLabel = computed(() => {
                                     {{ longDate.format(new Date(selected.createdAt)) }}
                                 </time>
                             </div>
-                            <a :href="`mailto:${selected.email}`" class="link link-hover self-start text-sm">{{ selected.email }}</a>
+                            <a :href="mailLink(selected)" class="link link-hover self-start text-sm">{{ selected.email }}</a>
                             <p class="font-semibold text-secondary">{{ selected.subject }}</p>
                         </header>
 
@@ -325,7 +334,7 @@ const unreadLabel = computed(() => {
                         </div>
 
                         <div class="flex flex-wrap gap-2 border-t border-base-300 pt-5">
-                            <a :href="replyLink(selected)" class="btn btn-primary btn-sm">Répondre par e-mail</a>
+                            <a :href="mailLink(selected, `Re: ${selected.subject}`)" class="btn btn-primary btn-sm">Répondre par e-mail</a>
                             <button type="button" class="btn btn-sm" @click="toggleRead">
                                 {{ selected.read ? 'Marquer comme non lu' : 'Marquer comme lu' }}
                             </button>
