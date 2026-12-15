@@ -75,7 +75,7 @@ PHPStan 2.4 with the Symfony and Doctrine extensions, on `src/`
 | Level | Errors | What is reported |
 | --- | --- | --- |
 | 0 to 6 | 0 | |
-| 7 to 8 | 2 | `User::getUserIdentifier()` may return an empty string; the `MultipartDecoder` callback expects a string but can receive an array (F3) |
+| 7 to 8 | 2 | `User::getUserIdentifier()` may return an empty string; the `MultipartDecoder` callback expects a string but can receive an array (F3, fixed since) |
 | 9 to 10 | 4 | `CreateAdminCommand` passes `mixed` console input to the password hasher |
 
 PHP CS Fixer 3.95 checks the coding standard of the whole back end
@@ -113,7 +113,7 @@ Manual checks on the local API:
 
 - A refresh token works once: replaying a used token gives 401.
 - Photo upload: an anonymous request gets 401; an admin request with an array
-  field gets 500 (F3).
+  field got 500 (F3), and gets 400 since #95.
 
 ## 4. Findings, by severity
 
@@ -121,7 +121,7 @@ Manual checks on the local API:
 | --- | --- | --- | --- |
 | F1 | Medium | Advisories fixed only in Nuxt 4.6. The ones that touch this site: the message and data of an unhandled server-rendering error reach the browser, and the `/admin` route rules (client-only rendering, `X-Robots-Tag`) are skipped for a case variant such as `/ADMIN` (no data exposed: the server never holds a token). | Issue to create: upgrade to Nuxt 4.6 after the oral, with the full test pass, then drop the pins and overrides it makes useless |
 | F2 | Medium | The in-range update broke the production build: Vite 8.4 brings Rolldown 1.4, while Nuxt 4.5.2 needs Rolldown 1.2. | Fixed: Vite `~8.3.8` and Rolldown `~1.2.19` pinned as dev dependencies; remove the pins with F1 |
-| F3 | Low | `MultipartDecoder` answers 500 (`TypeError`) when a form field is sent as an array (`title[]=...`). Only an admin can reach it, and production shows no detail, but it should be a 400. | Issue to create: reject non-text fields with a 400, add a functional test |
+| F3 | Low | `MultipartDecoder` answers 500 (`TypeError`) when a form field is sent as an array (`title[]=...`). Only an admin can reach it, and production shows no detail, but it should be a 400. | Fixed (#95): a field sent as an array gets a 400 that names it. The text fields are also kept exactly as sent, where a title such as `2024` used to become a number and be refused |
 | F4 | Low | 4 PHPStan errors frozen in a baseline at level 6, 8 at level 9 (section 2). | Fixed: the baseline is empty and removed. 2 errors remain at level 7 and 8, 4 at level 9: fix them, then raise the level to 8 |
 | F5 | Low | Tests that depend on library details: Symfony 8.1.14 matches cookies by path and rewords French validation messages; vue-router 5.7 restores the scroll position from `sessionStorage`; one Cypress helper waited for Vue to mount, not for Nuxt hydration to end (a race that also happens before the update). | Patch for the `tests` branch (7 files) handed over; vue-router kept on 5.2.0 until the end-to-end test is adapted |
 | F6 | Low | Every `composer install` (CI jobs, production image) downloaded `@hotwired/turbo` and `@hotwired/stimulus` from cdn.jsdelivr.net through the `importmap:install` auto-script, so an outage of the CDN failed the build. The API uses neither: it renders no page, and Swagger UI ships its assets through `assets:install`. | Fixed: AssetMapper, Turbo and Stimulus removed with their recipes; `/api/docs` still answers 200 with all its assets, in dev and prod |

@@ -139,24 +139,17 @@ function validate(): void {
     errors.category = form.category ? '' : 'Choisissez une catégorie.'
 }
 
-/**
- * Builds the multipart body expected by POST /api/photos.
- *
- * The API decodes every text field that holds valid JSON, so a title such
- * as "2024" would arrive as a number and be refused. Every value is
- * therefore sent JSON-encoded, which the API turns back into the exact
- * string or boolean.
- */
+/** Builds the multipart body expected by POST /api/photos. */
 function buildBody(): FormData {
     const body = new FormData()
     body.append('imageFile', file.value!)
-    body.append('title', JSON.stringify(form.title.trim()))
-    body.append('alt', JSON.stringify(form.alt.trim()))
-    body.append('category', JSON.stringify(form.category))
-    body.append('visible', JSON.stringify(form.visible))
+    body.append('title', form.title.trim())
+    body.append('alt', form.alt.trim())
+    body.append('category', form.category)
+    body.append('visible', String(form.visible))
 
     if (form.description.trim()) {
-        body.append('description', JSON.stringify(form.description.trim()))
+        body.append('description', form.description.trim())
     }
 
     return body
