@@ -304,6 +304,67 @@ final class PhotoTest extends FunctionalTestCase
     }
 
     /**
+     * @return iterable<string, array{string}>
+     */
+    public static function jsonLookingTexts(): iterable
+    {
+        foreach (['2024', '1.50', 'true', 'null', '[]', '{}', '"quoted"'] as $text) {
+            yield $text => [$text];
+        }
+    }
+
+    #[DataProvider('jsonLookingTexts')]
+    #[TestDox('CT-FB-44 · the text $text is stored exactly as sent')]
+    public function testTextsKeptAsSent(string $text): void
+    {
+        $this->uploadPhoto(
+            $this->admin,
+            [...$this->validFields(), 'title' => $text, 'alt' => $text, 'description' => $text],
+            $this->image('valid.jpg'),
+        );
+
+        self::assertResponseStatusCodeSame(201);
+        $created = $this->admin->getResponse()->toArray();
+        $stored = $this->admin->request('GET', '/api/photos/'.$created['id'])->toArray();
+        self::assertSame([$text, $text, $text], [$stored['title'], $stored['alt'], $stored['description']]);
+    }
+
+    #[TestDox('CT-FB-45 · the visibility is read from "true" and "false", any other value is refused')]
+    public function testVisibilityConverted(): void
+    {
+        foreach ([true, false] as $visible) {
+            $this->uploadPhoto($this->admin, [...$this->validFields(), 'visible' => $visible], $this->image('valid.jpg'));
+
+            self::assertResponseStatusCodeSame(201);
+            self::assertSame($visible, $this->admin->getResponse()->toArray()['visible']);
+        }
+
+        foreach (['maybe', '', '1'] as $value) {
+            $this->uploadPhoto($this->admin, [...$this->validFields(), 'visible' => $value], $this->image('valid.jpg'));
+
+            self::assertResponseStatusCodeSame(400, 'visible='.$value);
+        }
+
+        PhotoFactory::assert()->count(2);
+    }
+
+    #[TestDox('CT-FB-46 · a field sent as a list is refused with a 400 that names it')]
+    public function testListRefused(): void
+    {
+        foreach (['title', 'visible', 'category'] as $field) {
+            $this->uploadPhoto($this->admin, [...$this->validFields(), $field => ['a']], $this->image('valid.jpg'));
+
+            self::assertResponseStatusCodeSame(400, $field);
+            self::assertSame(
+                'Le champ « '.$field.' » doit avoir une seule valeur, pas une liste.',
+                $this->admin->getResponse()->toArray(false)['detail'],
+            );
+        }
+
+        PhotoFactory::assert()->empty();
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function validFields(): array

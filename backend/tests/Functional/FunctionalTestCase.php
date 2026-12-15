@@ -85,16 +85,15 @@ abstract class FunctionalTestCase extends ApiTestCase
     }
 
     /**
-     * Uploads a photo as multipart/form-data. Structured values (booleans,
-     * IRIs) are JSON encoded, as the back office will do: that is what
-     * MultipartDecoder knows how to read back.
+     * Uploads a photo as multipart/form-data. Booleans are sent as "true" or
+     * "false", as the back office does; any other value is sent as is.
      *
      * @param array<string, mixed> $fields
      */
     protected function uploadPhoto(Client $client, array $fields, ?UploadedFile $file = null): void
     {
         $parameters = array_map(
-            static fn (mixed $value): string => \is_string($value) ? $value : json_encode($value, \JSON_THROW_ON_ERROR),
+            static fn (mixed $value): mixed => \is_bool($value) ? ($value ? 'true' : 'false') : $value,
             $fields,
         );
 

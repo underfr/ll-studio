@@ -53,14 +53,14 @@ It prints a summary (rules, established rules, cases, case ids found in the test
 - a case refers to no rule, or to a rule that does not exist;
 - a rule or a case id is defined twice.
 
-Output on 14 December 2026, after the campaign on the back office (#98):
+Output on 15 December 2026, after the tests of the upload fields (#95):
 
 ```text
 Traceability check
 
-Rules:             168 (156 established, 12 pending decision)
-Cases:             188 (2 linked to a pending decision: CT-FB-63, CT-FB-91)
-Ids in the tests:  188 distinct case ids in 65 files
+Rules:             169 (157 established, 12 pending decision)
+Cases:             191 (2 linked to a pending decision: CT-FB-63, CT-FB-91)
+Ids in the tests:  191 distinct case ids in 65 files
 
 OK: every case has a test, every test id is in the plan, every established rule is verified by a case.
 ```
@@ -87,6 +87,20 @@ Each of these situations was met while writing the tests.
 | `findByRole('status')` finds several elements in a real browser | The route announcer of Nuxt (`NuxtRouteAnnouncer`) is a status region too, outside `<main>`. Component tests do not mount it. | Look for the status of the page inside the main landmark: `cy.findByRole('main').findByRole('status')`. |
 | `cy.logInAsAdmin` never sees the login form | `cy.adminToken` calls `/api/login` with `cy.request`, which keeps the refresh cookie in the browser: the page then opens the session silently. | `cy.logInAsAdmin` clears the cookies first. |
 | In a component test, the route has not changed yet after a click or a `navigateTo` of the page | A navigation goes through the asynchronous route guard: one `flushPromises()` is not enough, and a click on a `NuxtLink` does not navigate in happy-dom. | Wait for the route with `vi.waitFor()`, or check the `href` of the link, then call `await navigateTo()` in the test. |
+
+## Synchronization of 15 December 2026, after #95
+
+Synchronization with `main` after pull request #103: the text fields of a photo upload are kept exactly as sent, `visible` alone is converted, and a field sent as a list is refused with a 400.
+
+- **What broke**: nothing. CT-CF-62 compared the fields with `toContain`, so as to accept the JSON encoding used as a workaround; it now checks the exact values. The upload helper of the functional tests sends booleans as `true` or `false`, as the back office does, and no longer encodes anything in JSON.
+- **Additions**: RG-PHO-17, checked by CT-FB-44 to CT-FB-46. Without the fix, 8 of these 9 tests fail: 7 on the texts, 1 on the lists, which gave a 500. CT-E2E-20 already checks in a real browser that a photo titled « 2024 » keeps its title.
+
+| Level | Tests | Result |
+|---|---|---|
+| PHP, unit and functional | 256 | green, 1 pending decision (RG-Q-05) |
+| Front-end unit and component | 190 | all green |
+| End to end | 26 | all green, in the CI |
+| **Total** | **472** | **all 191 cases of the plan are covered** |
 
 ## Results of the 14 December 2026 campaign, back office content management (#98)
 

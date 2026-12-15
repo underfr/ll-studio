@@ -104,6 +104,7 @@ Source: `security` attributes of the `#[ApiResource]` declarations, `ContentVote
 | RG-PHO-14 | Any change updates the modification date. The creation date cannot be changed through the API. | `Photo::touch`, serialization groups |
 | RG-PHO-15 | The item view adds the modification date, the author and the albums of the photo; the collection does not contain them. | `photo:item:read` group |
 | RG-PHO-16 | Available filters: `category.slug`, `albums.slug`, `visible`, `createdAt[after]` and `createdAt[before]`, case-insensitive search on `title` and `description`, sorting by `order[createdAt]` and `order[title]`. | `#[ApiFilter]` of `Photo` |
+| RG-PHO-17 | On upload, the text fields (title, alternative text, description, category) are kept exactly as sent, even when they look like JSON: `2024`, `null`. Only `visible` is converted, from `true` or `false`; any other value is refused with a 400. A field sent as a list (`title[]=...`) is refused with a 400 whose message names the field. | `MultipartDecoder` |
 
 ## 5. Albums (RG-ALB)
 

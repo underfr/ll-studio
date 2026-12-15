@@ -193,9 +193,9 @@ describe('Photo upload page', () => {
         const body = options.body as FormData
         // FormData stores a copy of the file.
         expect(body.get('imageFile')).toMatchObject({ name: file.name, type: file.type })
-        expect(body.get('title')).toContain('2024')
-        expect(body.get('category')).toContain('/api/categories/spectacle-id')
-        expect(body.get('visible')).toContain('false')
+        expect(body.get('title')).toBe('2024')
+        expect(body.get('category')).toBe('/api/categories/spectacle-id')
+        expect(body.get('visible')).toBe('false')
         expect(body.has('description')).toBe(false)
 
         const confirmation = wrapper.get('.alert-success')
