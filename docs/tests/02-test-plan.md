@@ -213,6 +213,9 @@ Writing rules specific to Cypress:
 | CT-FB-41 | RG-PHO-13, RG-COL-01 | 70 photos: no parameter; `itemsPerPage=60`; `itemsPerPage=100`; `pagination=false` | 24 items, newest first; 60; 60; 24 |
 | CT-FB-42 | RG-PHO-16 | Each filter and each sort, one by one | only the expected items, in the expected order |
 | CT-FB-43 | RG-PHO-15 | Collection, then item | `updatedAt`, `owner` and `albums` present in the item view only |
+| CT-FB-44 | RG-PHO-17 | Upload with `2024`, `1.50`, `true`, `null`, `[]`, `{}`, then `"quoted"` as title, alternative text and description | 201, the three texts stored exactly as sent |
+| CT-FB-45 | RG-PHO-17 | Upload with `visible` at `true`, then `false`; then `maybe`, empty and `1` | 201 with the boolean sent; 400, nothing stored |
+| CT-FB-46 | RG-PHO-17 | Upload with `title`, `visible`, then `category` sent as a list | 400 with a message that names the field, nothing stored |
 
 **Albums, P1**
 
