@@ -32,22 +32,32 @@ export default defineConfig({
         },
         setupNodeEvents(on) {
             /*
-             * Reference data set reloaded once before the campaign (decision
-             * D2 of the plan): this wipes the development database, which
-             * must therefore only hold the fixtures. The journeys change no
-             * data, a single reload is enough.
+             * Reference data set reloaded before the campaign (decision D2 of
+             * the plan): this wipes the development database, which must
+             * therefore only hold the fixtures. The back office specs that
+             * change data (upload, deletion, messages) reload it again when
+             * they end, through the resetData task, so that the specs after
+             * them keep their expectations.
              *
-             * The login rate limiter counters are reset too (RG-AUTH-06):
-             * several campaigns in a row would otherwise exceed the attempt
-             * threshold per address, and the journeys that log in would fail
-             * with a 429 depending on what ran before.
+             * The rate limiter counters are reset too: the login one
+             * (RG-AUTH-06), since several campaigns in a row would otherwise
+             * exceed the attempt threshold per address and the journeys that
+             * log in would fail with a 429 depending on what ran before, and
+             * the contact form one (RG-MSG-06), for the same reason.
              */
-            on('before:run', () => {
+            function resetData(): null {
                 const console = 'docker compose -f ../docker/docker-compose.yml exec -T php php bin/console'
 
                 execSync(`${console} doctrine:fixtures:load --no-interaction`, { stdio: 'inherit' })
                 execSync(`${console} cache:pool:clear cache.rate_limiter`, { stdio: 'inherit' })
+
+                return null
+            }
+
+            on('before:run', () => {
+                resetData()
             })
+            on('task', { resetData })
         },
     },
 })

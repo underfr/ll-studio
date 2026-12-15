@@ -29,6 +29,11 @@ declare global {
              * (hidden photos).
              */
             adminToken(): Chainable<string>
+            /**
+             * Opens a back office page through the login screen, as the demo
+             * administrator, and waits for that page.
+             */
+            logInAsAdmin(path: string): Chainable<void>
         }
     }
 }
@@ -64,4 +69,19 @@ Cypress.Commands.add('adminToken', () => {
             password: adminPassword,
         }).its('body.token')
     })
+})
+
+Cypress.Commands.add('logInAsAdmin', (path: string) => {
+    // cy.adminToken leaves the refresh cookie of /api/login in the browser, which would open the session silently.
+    cy.clearAllCookies()
+    cy.visitHydrated(path)
+    cy.location('pathname').should('eq', '/admin/login')
+
+    cy.env(['adminEmail', 'adminPassword']).then(({ adminEmail, adminPassword }) => {
+        cy.findByLabelText('Adresse e-mail').type(adminEmail)
+        cy.findByLabelText('Mot de passe').type(adminPassword, { log: false })
+    })
+    cy.findByRole('button', { name: 'Se connecter' }).click()
+
+    cy.location('pathname').should('eq', path.split('?')[0])
 })

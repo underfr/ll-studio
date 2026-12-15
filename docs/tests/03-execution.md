@@ -53,19 +53,19 @@ It prints a summary (rules, established rules, cases, case ids found in the test
 - a case refers to no rule, or to a rule that does not exist;
 - a rule or a case id is defined twice.
 
-Output on 12 December 2026:
+Output on 14 December 2026, after the campaign on the back office (#98):
 
 ```text
 Traceability check
 
-Rules:             141 (129 established, 12 pending decision)
-Cases:             155 (2 linked to a pending decision: CT-FB-63, CT-FB-91)
-Ids in the tests:  155 distinct case ids in 53 files
+Rules:             168 (156 established, 12 pending decision)
+Cases:             188 (2 linked to a pending decision: CT-FB-63, CT-FB-91)
+Ids in the tests:  188 distinct case ids in 65 files
 
 OK: every case has a test, every test id is in the plan, every established rule is verified by a case.
 ```
 
-The campaigns below report 127 established rules on 16 October. The script counts 129 today: RG-ADM-12 was added afterwards (#67), and RG-DRT-01, the permission matrix, is defined by a heading rather than by a table row, so the count made at the time left it out.
+The campaigns of 16 October report 127 established rules. The script counted 129 before the campaign of 14 December: RG-ADM-12 was added afterwards (#67), and RG-DRT-01, the permission matrix, is defined by a heading rather than by a table row, so the count made at the time left it out.
 
 ## Known pitfalls
 
@@ -82,6 +82,58 @@ Each of these situations was met while writing the tests.
 | After the 16 October synchronization, Vitest fails on every file from the second run onward (`Failed to resolve import ./diagnostics/core.js`) | Vitest 5.0.5, pulled in when the lock file was regenerated, caches transforms in which a path becomes invalid on the next run. | Test tools pinned to exact versions (Vitest 5.0.3, happy-dom 20.14.5, @nuxt/test-utils 4.3.3, @vue/test-utils 2.5.1), which also prevents a regeneration from silently upgrading them. |
 | Vitest fails the same way after a production build run in the container | The build writes into caches that the test environment reuses. | In the container: `rm -rf node_modules/.cache/vite node_modules/.vitest-cache node_modules/.vite-temp`. |
 | Failed login attempts pile up during the end-to-end tests | `/api/login` locks an identifier after 5 failures in 15 minutes. CT-E2E-16 causes one on purpose at each run. | Nothing to do: the successful login that follows resets the counter. |
+| An end-to-end spec leaves data behind that breaks the specs after it | The specs run one after the other, in alphabetical order, on the same database. | A spec that creates, changes or deletes data calls `cy.task('resetData')` in its `after()` hook, which reloads the fixtures and resets the rate limiters. |
+| A component test that chooses a file fails with `The "obj" argument must be an instance of Blob` | The `URL.createObjectURL` of Node only takes its own `Blob`, not the `File` of happy-dom. | Stub `URL.createObjectURL` and `URL.revokeObjectURL` in the test, as `AdminPhotos.test.ts` does. |
+| `findByRole('status')` finds several elements in a real browser | The route announcer of Nuxt (`NuxtRouteAnnouncer`) is a status region too, outside `<main>`. Component tests do not mount it. | Look for the status of the page inside the main landmark: `cy.findByRole('main').findByRole('status')`. |
+| `cy.logInAsAdmin` never sees the login form | `cy.adminToken` calls `/api/login` with `cy.request`, which keeps the refresh cookie in the browser: the page then opens the session silently. | `cy.logInAsAdmin` clears the cookies first. |
+| In a component test, the route has not changed yet after a click or a `navigateTo` of the page | A navigation goes through the asynchronous route guard: one `flushPromises()` is not enough, and a click on a `NuxtLink` does not navigate in happy-dom. | Wait for the route with `vi.waitFor()`, or check the `href` of the link, then call `await navigateTo()` in the test. |
+
+## Results of the 14 December 2026 campaign, back office content management (#98)
+
+Branch `tests`, after its synchronization with `main` at commit `3549d1d` (pull request #87), then at `fde6186` for the fix of #100 (pull request #102). The campaign covers the features delivered on `main` in December: photo upload and management (#90, #92), albums and categories (#93), the contact page and its rate limit (#91), the inbox and its unread counter (#94, #97). The refusal to delete a category in use was already covered by CT-FB-63.
+
+### Additions
+
+| Batch | Rules | Cases |
+|---|---|---|
+| Rate limit of the contact form | RG-MSG-06 | CT-FB-75 |
+| Photo screens | RG-BPH-01 to RG-BPH-07 | CT-UF-18, CT-CF-60 to CT-CF-66, CT-E2E-20 |
+| Album and category screens, shared dialogs | RG-BAL-01 to RG-BAL-07, RG-ADM-13 | CT-UF-19, CT-UF-20, CT-CF-70 to CT-CF-76, CT-E2E-21 |
+| Contact page | RG-CTC-01 to RG-CTC-04 | CT-UF-21, CT-CF-80 to CT-CF-83, CT-E2E-22 |
+| Inbox and unread counter | RG-BMS-01 to RG-BMS-07 | CT-UF-22, CT-CF-90 to CT-CF-94, CT-E2E-22, CT-E2E-23 |
+
+That is 27 new rules and 33 new cases. Two points pending decision are answered: RG-Q-10, decided by #91 (rate limit and trap field), and in part RG-Q-06 (the back office suggests the slugs, the API still requires them).
+
+- **Levels**: the client checks are unit tests; the screens are component tests against a mocked session, where every request and every focus move can be observed; the end-to-end journeys go through the real API, to check what only it can tell (a title « 2024 » stored as a string, a hidden photo answering 404 to visitors, the 409 of a category in use, the photos kept after an album is deleted, the counter after a real marking).
+- **Rate limit**: the test environment lifts the `contact_message` limit, since the other tests send many messages from one address. CT-FB-75 puts the configured policy back in the container of that test only, read from `config/packages/rate_limiter.yaml`, so that a change of the limit shows in the test.
+- **Data of the end-to-end tests**: the new journeys create, change and delete content. Their specs reload the fixtures when they end (`resetData` task), and the counts they depend on (unread messages, photos) are read from the API.
+- **Defect revealed** (#100): in a real browser, « Masquer » or « Publier » on a row of `/admin/photos` loses the keyboard focus, against RG-BPH-05 and the specification of #92. The button is disabled during the request, and Chromium takes the focus away from a disabled element; happy-dom does not, which is why CT-CF-65 passes. The test was not loosened: the fix went through `main` (#101: the button is no longer disabled, a second click during the request is ignored), then reached `tests` through #102. The campaign was then run again on top of it.
+- **Multipart decoder** (#95): a title such as « 2024 » only reaches the API intact because the form encodes its fields. CT-E2E-20 checks the stored title, not the encoding, so it stays valid when #95 is fixed.
+
+| Level | Tests | Result |
+|---|---|---|
+| PHP, unit and functional | 247 | green, 1 pending decision (RG-Q-05) |
+| Front-end unit and component | 190 | all green |
+| End to end | 26 | all green, in the CI of pull request #99 |
+| **Total** | **463** | **all 188 cases of the plan are covered** |
+
+PHPUnit and Vitest were run three times in a row, with the same result each time. Cypress ran in the CI only: it reloads the fixtures of the development database, and the development stack ran on other ports during the campaign.
+
+### Mutation testing
+
+Nine defects were introduced temporarily into the application code, never committed, then removed:
+
+| Defect introduced | Detected by |
+|---|---|
+| A file of exactly 8,000,000 bytes is refused | CT-UF-18 |
+| The trap field no longer stops the sending | CT-CF-83 |
+| Opening an unread message no longer marks it as read | CT-CF-91 (3 tests) |
+| The address of the reply link is no longer encoded | CT-CF-93 |
+| Taking the cover photo out of an album keeps it as the cover | CT-CF-75 |
+| Hiding a photo sends the whole photo instead of `visible` alone | CT-CF-65 (2 tests) |
+| The slug of an edited category follows its name | CT-CF-71 |
+| The unread counter counts the items of the page instead of `totalItems` | CT-UF-22 (3 tests) |
+| The rate limit is counted for all senders together instead of per address | CT-FB-75 |
 
 ## Synchronization of 14 December 2026, after #76 to #97
 

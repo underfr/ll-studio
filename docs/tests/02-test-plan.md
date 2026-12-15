@@ -6,9 +6,9 @@ It covers issues #31 (API tests) and #32 (front-end tests), and provides the out
 
 ## 1. Scope
 
-**Included**: the Symfony API as it exists today, the Nuxt public site (home page, gallery, albums, album page, lightbox, navigation, error pages) and, since iteration 7, access to the back office: login screen, session, route guard, admin layout and administrator creation command.
+**Included**: the Symfony API as it exists today, the Nuxt public site (home page, gallery, albums, album page, lightbox, navigation, error pages, contact page) and the back office: since iteration 7, its access (login screen, session, route guard, admin layout, administrator creation command), and since December 2026, its management screens: photos (#29, #27), albums and categories (#28), inbox (#42).
 
-**Excluded**, because they do not exist yet: the back office management screens (#27 to #30, #42), the contact form (#41), the legal notice (#43). The `/contact` screen and the `/admin/photos`, `/admin/albums`, `/admin/categories` and `/admin/messages` sections are placeholder pages whose content is not tested. The accessibility (#33) and performance (#35) audits are separate workstreams.
+**Excluded**, because they do not exist yet: album order and highlighting (#30), the legal notice (#43). The accessibility (#33) and performance (#35) audits are separate workstreams.
 
 ## 2. Organization of the `tests` branch
 
@@ -91,7 +91,7 @@ Writing rules specific to Cypress:
 
 **Vitest tests**: data built inside the test, in the JSON-LD format of the API.
 
-**Cypress tests**: the reference fixture set, reloaded before each campaign by `doctrine:fixtures:load`. This set contains (category names are fixture content, in French):
+**Cypress tests**: the reference fixture set, reloaded before each campaign by `doctrine:fixtures:load`. The back office journeys (CT-E2E-20 to CT-E2E-23) create, change and delete content: their specs reload the set again when they end (`resetData` task of `e2e/cypress.config.ts`), so that the specs after them find it intact, and they read the counts they depend on from the API. This set contains (category names are fixture content, in French):
 
 | Item | Content |
 |---|---|
@@ -245,6 +245,7 @@ Writing rules specific to Cypress:
 | CT-FB-72 | RG-MSG-02, RG-AUTH-08 | Each field empty or out of bounds, including a 9-character and a 5001-character message and an invalid address; then 10-character and 5000-character messages | 422 with the expected French message; then 201 at the limits |
 | CT-FB-73 | RG-MSG-04 | Admin sends a `PATCH` with `read: true` and a modified subject | `read` true, subject unchanged |
 | CT-FB-74 | RG-MSG-05 | 30 messages: `?read=false`, then no filter | unread ones only; 25 per page, newest first |
+| CT-FB-75 | RG-MSG-06 | Limit of the other environments put back for the test: one invalid message, five valid messages, a sixth one, then one from another address | 422, then five 201 (the invalid one did not count); 429 with `Retry-After` of about an hour and the French `detail`; 201; six messages stored |
 
 **Accounts, P1**
 
@@ -288,6 +289,11 @@ Writing rules specific to Cypress:
 | CT-UF-15 | RG-ADM-09 | `logout` with a failing API | `POST /api/token/invalidate` with cookies; session forgotten despite the failure | P1 |
 | CT-UF-16 | RG-ADM-10 | `useAdminNavigation`: list of links; `isActive` on `/admin`, `/admin/`, `/admin/photos`, `/admin/photos/12`, `/admin/photosx`, `/gallery` | five sections in order; dashboard alone on `/admin`, Photos on its page and its subpage, none elsewhere | P2 |
 | CT-UF-17 | RG-ADM-01, RG-ADM-02, RG-ADM-05 | Back office route guard, mocked session: public page; `/admin/photos` without a session, as an admin, as a plain account; login page without, then with a session | nothing; redirect with the requested page, access granted, session closed and `reason=denied`; page opened, then redirect according to RG-ADM-03 | P0 |
+| CT-UF-18 | RG-BPH-01 | `photoFileError` with each format, 8,000,000 and 8,000,001 bytes, an undecodable file, 799 × 600, 800 × 599, 800 × 600, 8000 × 8000, 8001 × 8000, 8000 × 8001; `formatWeight` with 45,678 and 1,234,567 bytes | JPEG, PNG and WebP accepted, the others refused; the limits included; the message names the limit and the actual value; « 46 Ko », « 1,2 Mo » | P1 |
+| CT-UF-19 | RG-BAL-01 | `slugify` with accents, spaces, punctuation and hyphens at the ends; `slugError` on an empty slug, `-a`, `a-`, `a--b`, `A`, `é`, `a b`, then on valid slugs | `aurores-boreales`, `ete-en-fete`, every suggestion valid; « Indiquez le slug. », then the message of the API | P1 |
+| CT-UF-20 | RG-BAL-05 | `allMembers` on a collection of two pages | every item, the `next` link followed | P2 |
+| CT-UF-21 | RG-CTC-01 | `validateContactMessage` with empty values, an address without a dot in the domain, 9 and 10 emoji, 5000 emoji and 5001 characters, names, addresses and subjects one character over their limit | the four required messages; address refused; an emoji counts as one character, limits included; « <max> caractères au maximum (actuellement <n>). » | P1 |
+| CT-UF-22 | RG-BMS-03 | `useUnreadMessages().refresh()`, mocked session: an answer, a second instance, then a failure | `?read=false&itemsPerPage=1` requested, `totalItems` kept; same count everywhere; last value kept, no error thrown | P1 |
 
 ### 7.4 Front-end components and pages (CT-CF)
 
@@ -326,6 +332,29 @@ Writing rules specific to Cypress:
 | CT-CF-54 | RG-ADM-07 | Login page with `reason=expired` | expiry message in `role="status"`, no alert | P1 |
 | CT-CF-55 | RG-ADM-09, RG-ADM-10 | Layout on `/admin/photos/12`; click on « Se déconnecter » (log out) | five sections, only Photos with `aria-current`, no public header, skip link, account name; logout, then `/admin/login` | P1 |
 | CT-CF-56 | RG-ADM-12 | Mobile panel: opening with the button; Escape; opening, then click on the section currently displayed | `aria-expanded`, checkbox checked, content inert, focus on « Fermer le menu »; closed, focus returned to the button; closed | P1 |
+| CT-CF-60 | RG-BPH-01, RG-BPH-02 | Photo form: empty upload; GIF chosen, then the other fields filled and submitted; image of 640 × 480 | four messages, focus on the file; message at once, linked to the field, no request, focus on the file; message about the width | P1 |
+| CT-CF-61 | RG-BPH-02 | Upload refused with a 422 on `title`, then on another property, then with a 500 | message under the title, focused, alert saying nothing was saved; message in the alert, no field flagged; message of the API in the alert | P1 |
+| CT-CF-62 | RG-BPH-01, RG-BPH-03 | Upload page: valid file chosen, title « 2024 », category, publication unchecked, submitted | preview with name, dimensions and weight; one `POST /api/photos` in multipart with the file, title, category and visibility, no empty description; confirmation focused, form empty | P1 |
+| CT-CF-63 | RG-BPH-02, RG-BPH-07 | Edition page: a hidden photo; title, description emptied and category changed, then saved; alternative text emptied; unknown photo | fields filled, image shown, no file field; JSON merge patch with `description: null`, confirmation focused, page title updated; message under the field, no request; not-found message | P1 |
+| CT-CF-64 | RG-BPH-04 | Photo list on `?title=nuit&category=spectacle&visible=false&page=2` with 30 photos; filters changed and submitted | `title`, `category.slug`, `visible`, `page` and `itemsPerPage=24` sent; « Publiée » and « Masquée » badges, alternative texts; « 30 photos pour ces filtres, page 2 sur 2 »; the previous page link keeps the filters; URL with the new filters, without the page | P1 |
+| CT-CF-65 | RG-BPH-05 | « Masquer » on a published photo, « Publier » on a hidden one | `PATCH` of `visible` alone in `application/merge-patch+json`; badge and label switched, focus kept on the button, status message for each | P1 |
+| CT-CF-66 | RG-BPH-06 | Deletion: « Annuler »; confirmed; confirmed on the only photo of page 2; refused by the API | dialog closed, no `DELETE`; `DELETE`, row gone, message focused; first page shown; dialog still open with the message of the API, row kept | P1 |
+| CT-CF-70 | RG-BAL-01, RG-BAL-02 | New category: name typed, then slug typed, then name changed; empty name and malformed slug submitted; duplicates refused by the API; valid creation | slug follows the name, then no longer; two messages, focus on the name, no request; messages under the name and the slug; `POST` in JSON-LD, dialog closed, table sorted by name, creation announced | P1 |
+| CT-CF-71 | RG-BAL-01, RG-BAL-02 | Edition of a category: name changed | slug unchanged; JSON merge patch; modification announced | P1 |
+| CT-CF-72 | RG-BAL-03 | Deletion of a category in use, then of an unused one | 409 message in the dialog, which stays open, row kept; row gone, announcement focused | P1 |
+| CT-CF-73 | RG-ADM-13 | `AdminDialog` opened from a button; Tab on the last button, Shift+Tab on the first; Escape | open as a modal, named by its title; focus kept inside; closed, focus back on the button that opened it | P1 |
+| CT-CF-74 | RG-BAL-04 | Album form submitted empty; then a slug refused by the API | three messages, focus on the title, no request; message under the slug, focused | P1 |
+| CT-CF-75 | RG-BAL-01, RG-BAL-05, RG-BAL-06 | Album creation with two photos, one hidden, and a cover; edition: title changed, one photo unchecked, one checked; edition: the cover photo unchecked | whole library offered, hidden photo marked; `POST` in JSON-LD with the suggested slug, the selection and the cover; slug unchanged, JSON merge patch with the full selection; cover menu limited to the selection, cover reset and sent as `null` | P1 |
+| CT-CF-76 | RG-BAL-07 | Album list with a hidden album; arrival after a save; deletion of an album | « Masqué » badge; announcement focused; dialog saying the photos are kept, then announcement focused | P1 |
+| CT-CF-80 | RG-CTC-01 | Contact form submitted empty (name made of spaces); then an address without a dot and a 10-character message too short once trimmed | four messages linked to their fields, focus on « Nom », nothing sent; focus on the address, nothing sent | P1 |
+| CT-CF-81 | RG-CTC-02 | Sending refused with a 422 on `email`; then a network failure, a 429 and a 500 in turn | message under the address, focused, input kept; three different messages in the alert, the API message for the 429, input kept | P1 |
+| CT-CF-82 | RG-CTC-03 | Valid message with surrounding spaces; then « Écrire un autre message » | trimmed values sent; confirmation in place of the form, focused; empty form, focus on « Nom » | P1 |
+| CT-CF-83 | RG-CTC-04 | Trap field; trap field filled before a valid submission | out of the keyboard order, inside an `aria-hidden` block; nothing sent, confirmation shown | P1 |
+| CT-CF-90 | RG-BMS-01 | Inbox with two unread messages and one read; `?read=false` with 30 unread messages | newest first, « Non lu, » on the unread ones only; `read=false` sent, « Non lus » marked as current, « Page 1 sur 2 », next page link with `read=false` | P1 |
+| CT-CF-91 | RG-BMS-02, RG-BMS-03 | Opening an unread message; « Marquer comme non lu »; opening while the marking fails | `PATCH` of `{ "read": true }` in `application/merge-patch+json`, counter refreshed, sender, address, subject and text shown, focus on its heading; `{ "read": false }`, status message, counter refreshed; message shown all the same | P1 |
+| CT-CF-92 | RG-BMS-04 | Deletion cancelled; confirmed with the « Non lus » filter; refused by the API, then the dialog reopened; message already deleted elsewhere | no `DELETE`; `DELETE`, dialog closed, « Message supprimé. », filter kept, counter refreshed; error in the dialog, message kept, error cleared on reopening; treated as deleted | P1 |
+| CT-CF-93 | RG-BMS-05, RG-BMS-06 | `?message=99` unknown, then another failure; sender address with `+`, `?` and a second `@`, subject with `&` | the two messages; `mailto:` links with the address encoded except its first `@`, subject « Re: <sujet> » encoded | P1 |
+| CT-CF-94 | RG-BMS-03 | Back office layout with 2 unread messages, then none; dashboard with 2, 1 and 0 | « Messages 2 non lus », then « Messages »; « 2 messages non lus », « 1 message non lu », « Aucun message non lu » | P1 |
 
 ### 7.5 End-to-end (CT-E2E)
 
@@ -352,6 +381,10 @@ On the reference data set described in section 5, after the fixtures have been r
 | CT-E2E-17 | RG-ADM-09, RG-AUTH-12 | Login, « Se déconnecter », then visit of `/admin` | dashboard greets the user; login page; still the login page | P0 |
 | CT-E2E-18 | RG-IDX-03 | Response of `/admin/login`; displayed page | `X-Robots-Tag: noindex, nofollow` header; equivalent `robots` tag | P2 |
 | CT-E2E-19 | RG-ADM-12 | At 375 px: panel closed; Enter on « Ouvrir le menu »; Escape; Enter, then the Messages link | panel invisible; focus on « Fermer le menu », content inert; focus returned, content active again; lands on `/admin/messages`, panel closed | P1 |
+| CT-E2E-20 | RG-BPH-03, RG-BPH-04, RG-BPH-05, RG-BPH-06, RG-BPH-07, RG-VIS-01 | Upload of a photo titled « 2024 »; edition of its description; « Masquer », « Publier »; deletion cancelled with Escape, then confirmed. Filters « Spectacle » and « Masquées », then « Tout afficher » | 201, title stored as the string `2024`, published, confirmation focused; title unchanged, description saved; 404 then 200 for a visitor, focus kept on the button; focus back on « Supprimer », then photo and file answer 404. One photo, URL `?category=spectacle&visible=false`; the count of the API | P1 |
+| CT-E2E-21 | RG-BAL-01, RG-BAL-02, RG-BAL-03, RG-BAL-05, RG-BAL-06, RG-BAL-07, RG-ADM-13, RG-CAT-04 | Deletion of Spectacle; creation of a category, then of an album with two photos and a cover; cover photo unchecked; album deleted; category deleted | 409 message in the dialog, Escape gives the focus back; suggested slugs, composition and cover stored; cover reset; photos still answer 200; category gone | P1 |
+| CT-E2E-22 | RG-CTC-01, RG-CTC-03, RG-MSG-01, RG-BMS-01, RG-BMS-03 | Empty contact form, then a valid message; inbox | focus on « Nom », four messages; 201, confirmation focused; the counter of the API plus one on the « Messages » link, the new message first and unread | P1 |
+| CT-E2E-23 | RG-BMS-02, RG-BMS-03, RG-BMS-04, RG-BMS-07, RG-ADM-13 | Newest unread message opened, put back to unread, opened under « Non lus », deletion cancelled with Escape, then confirmed. At 375 px: message opened, « Retour à la liste » | counter down then up without a reload; focus on « Annuler », then back on « Supprimer »; message gone, filter kept, counter down. List or message, never both | P1 |
 
 ## 8. Entry and exit criteria
 
@@ -377,6 +410,7 @@ On the reference data set described in section 5, after the fixtures have been r
 | 4 | End-to-end journeys | CT-E2E |
 | 5 | Execution report, which becomes the test data set of the certification file (#51) | none |
 | 6 | Iteration 7: cookie session, current account, logout, admin command, back office access | CT-UB-15, CT-FB-26 to CT-FB-29, CT-FB-85 to CT-FB-87, CT-FB-92, CT-UF-09 to CT-UF-17, CT-CF-50 to CT-CF-56, CT-E2E-16 to CT-E2E-19 |
+| 7 | Back office content management, contact page and inbox (#98) | CT-FB-75, CT-UF-18 to CT-UF-22, CT-CF-60 to CT-CF-66, CT-CF-70 to CT-CF-76, CT-CF-80 to CT-CF-83, CT-CF-90 to CT-CF-94, CT-E2E-20 to CT-E2E-23 |
 
 ## 10. Risks
 
@@ -394,7 +428,7 @@ On the reference data set described in section 5, after the fixtures have been r
 | No. | Decision | Recommendation |
 |---|---|---|
 | D1 | Where to run Cypress locally. | On the host machine, as a standalone `e2e/` project. The container will be kept for CI. |
-| D2 | The end-to-end tests reload the fixtures into the development database, which erases its content. | Acceptable as long as this database only contains the fixtures. To be revisited if real content is entered into it. |
+| D2 | The end-to-end tests reload the fixtures into the development database, which erases its content. | Acceptable as long as this database only contains the fixtures. To be revisited if real content is entered into it. Since phase 7, the specs that change data reload them again when they end. |
 | D3 | The points pending decision (RG-Q-01 to RG-Q-12). | Keep their tests pending and open one issue per point retained. |
 | D4 | Code coverage measurement. | Add `pcov` to the development PHP image. This changes the Dockerfile, so it goes through `main`. |
 | D5 | Synchronization mode of the branch. | Merge `origin/main` into `tests`, never rebase. |
